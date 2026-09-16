@@ -1,0 +1,50 @@
+{
+  "name": "bell",
+  "productName": "Bell",
+  "version": "1.0.0",
+  "description": "Bell — meetings with the host's workspace at the center.",
+  "author": {
+    "name": "Zoho Corporation",
+    "email": "anbarasan.v@zohocorp.com"
+  },
+  "private": true,
+  "main": "dist-electron/main.js",
+  "bell": {
+    "_comment": "Baked into every build. Set it with ./scripts/set-server.sh before npm run dist:mac, so the .dmg you hand out already knows where the server is.",
+    "livekitUrl": "ws://localhost:7880",
+    "tokenEndpoint": "http://localhost:8787",
+    "defaultClassName": "Booking reading class",
+    "emailDomain": ""
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build:renderer": "vite build",
+    "build:web": "vite build --mode web",
+    "build": "npm run build:electron && npm run build:renderer",
+    "dev": "npm run build:electron && concurrently -k -n VITE,ELECTRON -c cyan,yellow \"vite\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
+    "start": "npm run build && electron .",
+    "dist:mac": "npm run build && electron-builder --mac --arm64",
+    "dist:mac:universal": "npm run build && electron-builder --mac --universal",
+    "server": "node server/index.js",
+    "server:up": "docker compose -f server/docker-compose.yml up -d",
+    "server:down": "docker compose -f server/docker-compose.yml down"
+  },
+  "dependencies": {
+    "livekit-client": "^2.5.9"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "concurrently": "^9.0.1",
+    "cross-env": "^7.0.3",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.6.2",
+    "vite": "^5.4.8",
+    "wait-on": "^8.0.1"
+  }
+}

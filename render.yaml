@@ -1,0 +1,25 @@
+# Trial deployment. Free instances can sleep/restart and lose active codes.
+# Review service pricing before upgrading. Run a single instance: state is in memory.
+services:
+  - type: web
+    name: bell
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm ci --prefix server && npm run build:web
+    startCommand: node server/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: ELECTRON_SKIP_BINARY_DOWNLOAD
+        value: "1"
+      - key: LIVEKIT_PUBLIC_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: BELL_HOST_KEY
+        generateValue: true

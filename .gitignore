@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-web/
+.env.*
+!.env.example
+!.env.web.example
+dist-electron/
+release/
+server/node_modules/
+server/.env
+.env
+.DS_Store
+*.log
+.run/

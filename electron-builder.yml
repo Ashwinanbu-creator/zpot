@@ -1,0 +1,62 @@
+appId: com.zohocorp.bell
+productName: Bell
+copyright: Copyright © 2026 Zoho Corporation
+
+directories:
+  output: release
+  buildResources: build
+
+# electron-builder skips signing when there is no Developer ID in the keychain,
+# and its `identity` field only accepts a keychain name — it cannot ad-hoc sign.
+# The hook does it instead; see the file for why an unsigned bundle breaks the
+# Screen Recording permission.
+afterPack: scripts/adhoc-sign.cjs
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+  - "!**/*.map"
+
+mac:
+  category: public.app-category.business
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch: [arm64]
+  darkModeSupport: true
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    # macOS refuses the camera, microphone and window capture outright unless
+    # the app declares why it wants them. The strings are shown in the system
+    # permission dialogs.
+    NSCameraUsageDescription: >-
+      Bell uses your camera so you appear in the meeting. As host, your camera is
+      keyed against your green screen and placed over your shared workspace.
+    NSMicrophoneUsageDescription: Bell uses your microphone so people in the meeting can hear you.
+    NSScreenCaptureDescription: >-
+      Bell captures its own window so participants can see the workspace you are
+      sharing.
+    NSLocalNetworkUsageDescription: >-
+      Bell connects to your organisation's meeting server, which may be on the
+      local network.
+    LSMinimumSystemVersion: "12.0"
+
+dmg:
+  title: Bell ${version}
+  contents:
+    - x: 140
+      y: 190
+      type: file
+    - x: 400
+      y: 190
+      type: link
+      path: /Applications
+
+# Notarisation is off by default so `npm run dist:mac` works without an Apple
+# Developer account. Turn it on (and set APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD /
+# APPLE_TEAM_ID in the environment) before distributing beyond your own Mac.
+afterSign: null

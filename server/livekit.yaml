@@ -1,0 +1,52 @@
+# LiveKit SFU configuration for Bell.
+#
+# One host publishing a 1080p workspace to N participants is the dominant
+# traffic pattern, so these settings favour a stable high-resolution uplink
+# over aggressive layer switching.
+#
+# The API key and secret are NOT here — they come from the LIVEKIT_KEYS
+# environment variable set in docker-compose.yml, so there is exactly one place
+# to change them (server/.env).
+
+port: 7880
+
+rtc:
+  tcp_port: 7881
+
+  # One multiplexed UDP port for all media, instead of a port range.
+  #
+  # A range allocates roughly one port per connection, so it becomes a hard
+  # ceiling on class size — a 60-port range simply stops admitting people at
+  # about sixty. Single-port mux has no such limit and is what LiveKit
+  # recommends for production; it is also one firewall rule instead of sixty.
+  udp_port: 7882
+
+  # Required when the SFU sits behind NAT (Docker, or any cloud VM).
+  use_external_ip: true
+
+room:
+  auto_create: true
+  empty_timeout: 300
+  # A host plus 90 participants, with room to spare.
+  max_participants: 120
+  enabled_codecs:
+    - mime: video/h264
+    - mime: video/vp8
+    - mime: audio/opus
+
+logging:
+  level: info
+  json: false
+
+# No Redis. A single SFU node does not need it — add it back (and a second
+# node) only when one server stops coping.
+
+# TURN is what makes this work from behind corporate firewalls and home
+# networks with symmetric NAT. Leave it off for a LAN test; turn it on with a
+# real hostname and certificate before anyone joins from outside the office.
+# turn:
+#   enabled: true
+#   domain: bell.zoho.internal
+#   tls_port: 5349
+#   udp_port: 3478
+#   external_tls: true

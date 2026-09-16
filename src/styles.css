@@ -1,0 +1,1270 @@
+/* ------------------------------------------------------------------ *
+ * Bell — design tokens
+ *
+ * Dark shell so the host's workspace (which is mostly bright web pages)
+ * is the brightest thing on screen and pulls the eye. The accent is taken
+ * from the blue in the Bell mark; brass is reserved for "someone is
+ * speaking", so that signal never competes with ordinary UI chrome.
+ * ------------------------------------------------------------------ */
+
+:root {
+  /* Bell is dark only. This also tells Chromium to render scrollbars, form
+     controls and the default page background dark inside the workspace. */
+  color-scheme: dark;
+
+  --ink: #151922;
+  --panel: #1d222d;
+  --raise: #262c39;
+  --line: #313848;
+  --text: #eef0f4;
+  --mute: #8e97a9;
+
+  --accent: #2e90d0;
+  --accent-deep: #17567f;
+  --on-accent: #06131d;
+
+  --speak: #d2a94d;
+  /* White on this reads 4.80:1 — the previous #d9453f was 4.31:1, just under
+     WCAG AA, and this is the button that ends a class for ninety people. */
+  --leave: #ce3e38;
+  --ok: #5bc08f;
+
+  --r-lg: 14px;
+  --r-md: 10px;
+  --r-sm: 6px;
+
+  --font: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+  user-select: text;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ico {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+.ico.xs {
+  width: 12px;
+  height: 12px;
+}
+.ico.xs.muted {
+  color: var(--leave);
+}
+
+/* ------------------------------------------------------------------ *
+ * Lobby
+ * ------------------------------------------------------------------ */
+
+.lobby {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  -webkit-app-region: drag;
+}
+.lobby-card {
+  width: min(460px, 100%);
+  display: grid;
+  gap: 20px;
+  -webkit-app-region: no-drag;
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.wordmark-icon {
+  width: 52px;
+  height: 52px;
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+.wordmark h1 {
+  margin: 0;
+  font-size: 42px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+.wordmark p {
+  margin: 4px 0 0;
+  color: var(--mute);
+}
+
+.field label {
+  display: block;
+  color: var(--mute);
+  margin-bottom: 6px;
+}
+.field input {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.role-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.role-btn {
+  padding: 16px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  transition: background 0.15s, border-color 0.15s;
+}
+.role-btn:hover:not(:disabled) {
+  border-color: var(--accent-deep);
+}
+.role-btn strong {
+  font-size: 16px;
+}
+.role-btn span {
+  color: var(--mute);
+  font-size: 13px;
+}
+.role-btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.role-btn.primary span {
+  color: rgba(6, 19, 29, 0.72);
+}
+
+.role-btn.wide {
+  grid-column: 1 / -1;
+}
+
+.field-error {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #ff9a96;
+}
+.field-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--mute);
+}
+.field-hint.found {
+  color: var(--ok);
+}
+
+/* Signed-in identity, always visible in the lobby so nobody joins a class as
+   the last person who used this Mac. */
+.whoami {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.whoami > div {
+  display: grid;
+  min-width: 0;
+}
+.whoami strong {
+  font-size: 14px;
+}
+.whoami span {
+  color: var(--mute);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.whoami .link {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.whoami .link:hover {
+  text-decoration: underline;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.segmented button {
+  padding: 9px 12px;
+  border-radius: var(--r-sm);
+  color: var(--mute);
+}
+.segmented button:hover {
+  color: var(--text);
+}
+.segmented button.on {
+  background: var(--raise);
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* The join code is read aloud and retyped from memory — give it room. */
+.codebox {
+  font-size: 26px;
+  letter-spacing: 0.22em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+}
+
+.lobby-note {
+  color: var(--mute);
+  font-size: 13px;
+  margin: 0;
+}
+.lobby-note.warn {
+  color: var(--speak);
+}
+.lobby-info {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: rgba(46, 144, 208, 0.12);
+  border: 1px solid rgba(46, 144, 208, 0.35);
+  color: #bfe2fb;
+  font-size: 13px;
+}
+.lobby-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: rgba(217, 69, 63, 0.14);
+  border: 1px solid rgba(217, 69, 63, 0.4);
+  color: #ffb9b6;
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Meeting shell
+ * ------------------------------------------------------------------ */
+
+.meeting {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: 52px 1fr 72px;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;
+}
+.topbar button,
+.topbar input {
+  -webkit-app-region: no-drag;
+}
+.traffic-gap {
+  width: 62px;
+  flex: 0 0 auto;
+}
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+.markicon {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+.topbar .meta {
+  color: var(--mute);
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  min-width: 0;
+}
+.classname {
+  color: var(--text);
+  font-weight: 600;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.codechip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--raise);
+  border: 1px solid var(--accent-deep);
+  font-size: 12px;
+  color: var(--mute);
+  -webkit-app-region: no-drag;
+}
+.codechip:hover {
+  background: #2e3545;
+}
+.codechip b {
+  color: var(--accent);
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+.codechip-hint {
+  opacity: 0.7;
+}
+.timer {
+  font-variant-numeric: tabular-nums;
+}
+.topbar .spacer {
+  flex: 1;
+}
+
+.chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mute);
+}
+.chip.role.host {
+  color: var(--accent);
+  border-color: var(--accent-deep);
+}
+.chip.warn {
+  color: var(--speak);
+  border-color: rgba(210, 169, 77, 0.45);
+}
+.chip.live {
+  color: var(--ok);
+  border-color: rgba(91, 192, 143, 0.4);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 3fr 1fr; /* 75 / 25 */
+  min-height: 0;
+}
+.stage {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: 1fr;
+}
+.stage.host {
+  grid-template-rows: 1fr 112px;
+}
+/* Focus mode: the strip is unmounted, so the workspace takes the whole stage.
+   The compositor reads the workspace rect every frame, so the shared track
+   grows to match without any renegotiation. */
+.stage.host.focused {
+  grid-template-rows: 1fr;
+}
+
+/* ------------------------------------------------------------------ *
+ * Workspace
+ * ------------------------------------------------------------------ */
+
+.workspace {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #0f1218;
+  overflow: hidden;
+}
+.workspace.viewer {
+  display: block;
+}
+
+.ws-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  color: var(--mute);
+  white-space: nowrap;
+}
+.tab:hover {
+  background: var(--raise);
+}
+.tab.on {
+  background: var(--raise);
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ws-tabs .divider {
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+  margin: 0 4px;
+}
+.nav {
+  display: flex;
+  gap: 2px;
+}
+.navbtn {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--mute);
+}
+.navbtn:hover:not(:disabled) {
+  background: var(--raise);
+  color: var(--text);
+}
+.navbtn.spin .ico {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.omnibox {
+  flex: 1;
+  min-width: 120px;
+  padding: 7px 12px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.omnibox:focus {
+  border-color: var(--accent-deep);
+}
+
+.ws-tabs .link {
+  font-size: 12px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.ws-tabs .link:hover {
+  text-decoration: underline;
+}
+.ws-tabs .small.shared {
+  font-size: 12px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.ws-frame {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: #fff;
+}
+.ws-frame webview {
+  width: 100%;
+  height: 100%;
+}
+
+.ws-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  text-align: center;
+}
+.ws-empty .box {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  color: var(--mute);
+  max-width: 360px;
+}
+.ws-empty .box strong {
+  color: var(--text);
+  font-size: 18px;
+}
+.waiting-mark {
+  width: 46px;
+  height: 46px;
+  color: var(--accent-deep);
+}
+
+.btn {
+  padding: 10px 16px;
+  border-radius: var(--r-md);
+  background: var(--raise);
+  border: 1px solid var(--line);
+}
+.btn:hover:not(:disabled) {
+  background: #2e3545;
+}
+.btn.accent {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.btn.danger {
+  background: var(--leave);
+  color: #fff;
+  border-color: var(--leave);
+  font-weight: 600;
+}
+.btn.danger:hover:not(:disabled) {
+  background: #b8332d;
+}
+
+/* Ending a class disconnects up to 45 people; it gets a confirmation.
+   Anchored to the right-hand column, NOT the viewport: the capture is
+   pixel-based, so a full-screen overlay would paint the host's deliberation —
+   "End … for everyone?" — into the published workspace for the whole class to
+   read, including if they then chose to keep going. */
+.confirm {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: 25%;
+  min-width: 300px;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(15, 18, 24, 0.82);
+  backdrop-filter: blur(4px);
+  z-index: 60;
+}
+.confirm-card {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.confirm-card strong {
+  font-size: 17px;
+}
+.confirm-card p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+.confirm-card .banner-actions {
+  justify-content: flex-end;
+}
+
+.ws-banner {
+  position: absolute;
+  left: 50%;
+  top: 60px;
+  transform: translateX(-50%);
+  max-width: 460px;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+  padding: 16px 20px;
+  border-radius: var(--r-lg);
+  background: rgba(29, 34, 45, 0.96);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  color: var(--mute);
+  z-index: 5;
+}
+.ws-banner strong {
+  color: var(--text);
+}
+.banner-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Floating tiles over the workspace
+ * ------------------------------------------------------------------ */
+
+.float {
+  position: absolute;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: var(--panel);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  border: 2px solid transparent;
+  z-index: 4;
+}
+.float.speaking {
+  border-color: var(--speak);
+  box-shadow: 0 0 0 4px rgba(210, 169, 77, 0.25), 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+.float .label {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  padding: 3px 8px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: rgba(21, 25, 34, 0.75);
+  backdrop-filter: blur(6px);
+  z-index: 2;
+}
+.float .label.accent {
+  color: var(--speak);
+}
+
+/* host camera, bottom-right — transparent when keyed so the host really does
+   stand in front of the page behind them */
+.host-cam {
+  right: 16px;
+  bottom: 16px;
+  width: 320px;
+  aspect-ratio: 16 / 9;
+}
+.host-cam.keyed {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.keyed-mount {
+  width: 100%;
+  height: 100%;
+}
+/* Deliberately NOT mirrored. This canvas sits inside the rectangle that gets
+   captured and published, so a CSS flip here would be baked into the one track
+   everybody watches — text the host holds up would read backwards for all of
+   them, and pointing left would look like pointing right. Self-view tiles
+   elsewhere are mirrored; this one cannot be. */
+.keyed-canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.cam-off {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+}
+
+.speaker-tile {
+  right: 16px;
+  top: 16px;
+  width: 220px;
+  aspect-ratio: 16 / 9;
+  transition: opacity 0.25s, transform 0.25s;
+}
+.speaker-tile.gone {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+}
+
+.self-cam {
+  left: 16px;
+  bottom: 16px;
+  width: 220px;
+  aspect-ratio: 16 / 9;
+}
+
+.count-pill {
+  position: absolute;
+  left: 248px;
+  bottom: 16px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(29, 34, 45, 0.9);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 4;
+}
+.count-pill:hover {
+  background: var(--raise);
+}
+.count-pill b {
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ *
+ * Video tiles
+ * ------------------------------------------------------------------ */
+
+.tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--panel);
+}
+.tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tile.stage-video,
+.tile.stage-video video {
+  object-fit: contain;
+  background: #0f1218;
+}
+.tile.hidden-video video {
+  display: none !important;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+.avatar.sm {
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Participant strip (host)
+ * ------------------------------------------------------------------ */
+
+.strip {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.strip .p {
+  flex: 0 0 auto;
+  width: 132px;
+  height: 80px;
+  border-radius: var(--r-md);
+  position: relative;
+  overflow: hidden;
+  border: 2px solid transparent;
+  text-align: left;
+  background: var(--raise);
+}
+.strip .p:hover {
+  filter: brightness(1.12);
+}
+.strip .p.speaking {
+  border-color: var(--speak);
+  box-shadow: 0 0 0 3px rgba(210, 169, 77, 0.22);
+}
+.strip .p .nm {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(21, 25, 34, 0.78);
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip .p .mic {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(21, 25, 34, 0.78);
+  display: grid;
+  place-items: center;
+}
+.strip-head {
+  flex: 0 0 auto;
+  width: 84px;
+  color: var(--mute);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.strip-head b {
+  display: block;
+  color: var(--text);
+  font-size: 20px;
+}
+.strip-empty {
+  color: var(--mute);
+  font-size: 13px;
+  margin: 0;
+}
+
+/* The tail of a big class: everyone past the live-tile budget. */
+.strip-more {
+  flex: 0 0 auto;
+  width: 132px;
+  height: 80px;
+  border-radius: var(--r-md);
+  background: var(--raise);
+  border: 1px dashed var(--line);
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 8px;
+  color: var(--mute);
+  font-size: 11px;
+  line-height: 1.25;
+}
+.strip-more:hover {
+  border-color: var(--accent-deep);
+  color: var(--text);
+}
+.strip-more b {
+  color: var(--accent);
+  font-size: 18px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Chat
+ * ------------------------------------------------------------------ */
+
+/* The right-hand column. Chat and the register are tabs in here, never
+   floating panels over the workspace — see SidePanel.tsx. */
+.side {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.panel-tabs button {
+  flex: 1;
+  padding: 13px 10px;
+  color: var(--mute);
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+}
+.panel-tabs button:hover {
+  color: var(--text);
+}
+.panel-tabs button.on {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.panel-tabs .count {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--raise);
+  color: var(--mute);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.panel-search {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-search input {
+  width: 100%;
+  padding: 8px 12px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.chat {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 0;
+}
+.chat-empty {
+  color: var(--mute);
+  font-size: 13px;
+  margin: 0;
+}
+.msgs {
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  scrollbar-width: thin;
+}
+.msg {
+  display: grid;
+  gap: 3px;
+  max-width: 92%;
+  user-select: text;
+}
+.msg .who {
+  font-size: 12px;
+  color: var(--mute);
+}
+.msg .who b {
+  color: var(--text);
+  font-weight: 600;
+}
+.host-tag {
+  color: var(--accent);
+}
+.msg .when {
+  opacity: 0.7;
+}
+.msg .txt {
+  padding: 9px 12px;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--raise);
+  overflow-wrap: anywhere;
+}
+.msg.me {
+  justify-self: end;
+}
+.msg.me .txt {
+  border-radius: 12px 12px 4px 12px;
+  background: var(--accent-deep);
+  color: #e8f4ff;
+}
+.msg.me .who {
+  text-align: right;
+}
+.msg.sys .txt {
+  background: none;
+  color: var(--mute);
+  font-size: 12px;
+  padding: 0;
+}
+.compose {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+.compose input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.compose button {
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ *
+ * Control bar
+ * ------------------------------------------------------------------ */
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.ctl {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 72px;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  font-size: 11px;
+  color: var(--mute);
+}
+.ctl:hover {
+  background: var(--raise);
+}
+.ctl svg {
+  width: 22px;
+  height: 22px;
+}
+.ctl.off {
+  color: var(--leave);
+}
+.ctl.on {
+  color: var(--accent);
+}
+.ctl.leave {
+  background: var(--leave);
+  color: #fff;
+  margin-left: auto;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+}
+.ctl.leave:hover {
+  background: #b8332d;
+}
+
+.gs-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-left: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mute);
+}
+.gs-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gs-tools input[type="range"] {
+  width: 84px;
+  accent-color: var(--accent);
+}
+.gs-tools input[type="color"] {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 6px;
+}
+
+/* ------------------------------------------------------------------ *
+ * People panel
+ * ------------------------------------------------------------------ */
+
+.people {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 0;
+}
+.plist {
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  padding: 8px;
+  align-content: start;
+  scrollbar-width: thin;
+}
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  text-align: left;
+}
+.prow:hover {
+  background: var(--raise);
+}
+.prow.speaking {
+  border-color: var(--speak);
+}
+.prow .dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.prow-text {
+  min-width: 0;
+}
+.prow-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prow-email {
+  font-size: 11px;
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+.prow .meta {
+  font-size: 11px;
+  color: var(--mute);
+}
+.rowmic {
+  margin-left: auto;
+  color: var(--mute);
+}
+
+/* ------------------------------------------------------------------ *
+ * Toast
+ * ------------------------------------------------------------------ */
+
+/* Sits over the 72px control bar, never over the captured page area. In focus
+   mode the filmstrip is gone and the captured rect reaches to 72px from the
+   bottom, so anything higher than this would be composited into the class's
+   video — and these are host-only notices ("Camera access was denied", page
+   load failures). */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: 520px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+  z-index: 50;
+}
+.toast.show {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Over the 52px title bar, for the same reason as .toast. */
+.audio-unblock {
+  position: fixed;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--speak);
+  color: #1a1608;
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  z-index: 60;
+}
+
+/* ------------------------------------------------------------------ *
+ * Narrow windows — the chat drops under the stage rather than squeezing
+ * the workspace below readability.
+ * ------------------------------------------------------------------ */
+
+@media (max-width: 1040px) {
+  .body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 240px;
+  }
+  .side {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  /* The side column is a bottom band at this width, so the dialog follows it. */
+  .confirm {
+    inset: auto 0 0 0;
+    width: 100%;
+    min-width: 0;
+    height: 240px;
+  }
+  .host-cam {
+    width: 200px;
+  }
+  .speaker-tile,
+  .self-cam {
+    width: 150px;
+  }
+  .count-pill {
+    left: 176px;
+  }
+  .topbar .meta {
+    display: none;
+  }
+  .ws-tabs .small.shared {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

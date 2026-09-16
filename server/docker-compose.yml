@@ -1,0 +1,47 @@
+# Bell meeting infrastructure.
+#
+#   cp ../.env.example .env      # then edit it
+#   docker compose up -d
+#
+# Bridge networking with published ports, so this file works unchanged on
+# Docker Desktop for Mac and on a Linux VM. On a busy Linux host you can switch
+# LiveKit to network_mode: host for slightly lower overhead — but then drop the
+# ports block, since the two are mutually exclusive.
+
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    environment:
+      # The single source of truth for the key pair.
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-bellkey}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in server/.env}"
+    ports:
+      - "7880:7880" # signalling (WebSocket)
+      - "7881:7881" # TCP media fallback
+      - "7882:7882/udp" # all media, multiplexed onto one port
+
+  token:
+    image: node:20-alpine
+    restart: unless-stopped
+    working_dir: /app
+    depends_on:
+      - livekit
+    command: sh -c "npm install --omit=dev --no-audit --no-fund && node index.js"
+    volumes:
+      - ./:/app
+    environment:
+      PORT: 8787
+      LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:-bellkey}"
+      LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in server/.env}"
+      # What the Mac app is told to connect to. Must be reachable from the Macs,
+      # so on a real deployment this is the server's hostname, not localhost.
+      LIVEKIT_PUBLIC_URL: "${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}"
+      BELL_HOST_KEY: "${BELL_HOST_KEY:?set BELL_HOST_KEY in server/.env}"
+      # Optional: refuse anyone whose email is not on this domain.
+      BELL_EMAIL_DOMAIN: "${BELL_EMAIL_DOMAIN:-}"
+      BELL_MEETING_TTL_HOURS: "${BELL_MEETING_TTL_HOURS:-12}"
+    ports:
+      - "8787:8787"

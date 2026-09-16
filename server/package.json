@@ -1,0 +1,16 @@
+{
+  "name": "bell-token-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "livekit-server-sdk": "^2.9.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
