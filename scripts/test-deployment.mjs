@@ -2,10 +2,19 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
+import { createServer } from 'node:net'
+
+// A real free port: the server logs the port it was *given*, so PORT=0 would
+// make this test connect to port 0.
+const port = await new Promise((resolve) => {
+  const probe = createServer().listen(0, '127.0.0.1', () => {
+    const { port } = probe.address(); probe.close(() => resolve(port))
+  })
+})
 
 const hostKey = randomBytes(32).toString('hex')
 const child = spawn(process.execPath, ['server/index.js'], {
-  env: { ...process.env, PORT: '0', NODE_ENV: 'production',
+  env: { ...process.env, PORT: String(port), NODE_ENV: 'production', BELL_REQUIRE_HOST_KEY: '1', BELL_TRUST_PROXY: '1',
     LIVEKIT_API_KEY: 'deployment-test', LIVEKIT_API_SECRET: randomBytes(32).toString('hex'),
     LIVEKIT_PUBLIC_URL: 'wss://example.invalid', BELL_HOST_KEY: hostKey },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -15,8 +24,7 @@ try {
     const timer = setTimeout(() => reject(new Error('Server startup timed out')), 5000)
     child.once('exit', () => { clearTimeout(timer); reject(new Error('Server exited before startup')) })
     child.stdout.on('data', (chunk) => {
-      const port = String(chunk).match(/http:\/\/0\.0\.0\.0:(\d+)/)?.[1]
-      if (port) { clearTimeout(timer); resolve(`http://localhost:${port}`) }
+      if (/token service on/.test(String(chunk))) { clearTimeout(timer); resolve(`http://127.0.0.1:${port}`) }
     })
   })
   const page = await fetch(`${base}/?code=WEB123`)
@@ -28,8 +36,10 @@ try {
   for (const path of ['/server/index.js', '/.env', '/package.json', '/..%2fserver%2findex.js']) {
     assert.equal((await fetch(`${base}${path}`)).status, 404, path)
   }
+  let clients = 0
   const post = (path, body) => fetch(`${base}${path}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    // A distinct client per call, so the test measures each rule rather than the create rate limit.
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.113.${++clients}` }, body: JSON.stringify(body),
   })
   const host = { code: 'WEB123', className: 'Browser test', name: 'Test Host', email: 'host@example.com' }
   assert.equal((await post('/meetings', { ...host, hostKey: 'wrong' })).status, 403)
@@ -48,7 +58,25 @@ try {
   const claims = JSON.parse(Buffer.from(participant.token.split('.')[1], 'base64url').toString())
   assert.ok(!JSON.stringify(claims).includes('guest@example.com'))
   assert.equal((await post('/roster', { room: session.room, hostSecret: 'wrong' })).status, 403)
-  console.log('PASS: website assets, private-file isolation, host authentication, join links, participant tokens and roster protection')
+
+  // Meeting rooms: knowing the code lets you join, never host.
+  const made = await (await post('/rooms', { name: 'Room test', hostKey })).json()
+  assert.ok(made.roomKey, 'room creation returns an owner key')
+  const asHost = (extra) => post('/meetings', { ...host, code: made.code, hostKey, ...extra })
+  assert.equal((await asHost({})).status, 403, 'room opened as host without its key')
+  assert.equal((await asHost({ roomKey: 'f'.repeat(32) })).status, 403, 'room opened with a wrong key')
+  assert.equal((await asHost({ roomKey: made.roomKey })).status, 200, 'owner opens room')
+  assert.equal((await post('/join', { code: made.code, name: 'Guest', email: 'g2@example.com' })).status, 200)
+
+  // Rate limit cannot be dodged with a forged X-Forwarded-For.
+  let limited = false
+  for (let i = 0; i < 15 && !limited; i++) {
+    const r = await fetch(`${base}/meetings/ZZZZZZ`, { headers: { 'x-forwarded-for': `198.51.100.${i}, 192.0.2.9` } })
+    limited = r.status === 429
+  }
+  assert.ok(limited, 'forged X-Forwarded-For bypassed the lookup rate limit')
+
+  console.log('PASS: website assets, private-file isolation, host authentication, join links, participant tokens, roster protection, room keys and rate limiting')
 } finally {
   if (child.exitCode === null) { child.kill(); await once(child, 'exit') }
 }
