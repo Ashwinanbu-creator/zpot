@@ -52,12 +52,13 @@ services:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-bellkey}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in server/.env}"
     ports:
       # Signalling is reached through Caddy, so 7880 is not published.
+      - "7881:7881"
       - "7882:7882/udp" # media, multiplexed onto one port
       - "3478:3478/udp" # TURN
       - "5349:5349"     # TURN over TLS
 
   token:
-    image: node:20-alpine
+    image: node:24-alpine
     restart: unless-stopped
     working_dir: /app
     depends_on:
@@ -65,8 +66,13 @@ services:
     command: sh -c "npm install --omit=dev --no-audit --no-fund && node index.js"
     volumes:
       - ./:/app
+      - ../dist-web:/dist-web:ro
+      - zpot-data:/data
     environment:
       PORT: 8787
+      NODE_ENV: production
+      BELL_BIND: 0.0.0.0
+      BELL_DB_PATH: /data/zpot.sqlite
       LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:-bellkey}"
       LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in server/.env}"
       # What the Mac app is told to connect to — the public name, over TLS.
@@ -89,5 +95,6 @@ services:
       - ./updates:/usr/share/nginx/html:ro
 
 volumes:
+  zpot-data:
   caddy-data:
   caddy-config:

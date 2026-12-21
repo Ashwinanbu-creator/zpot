@@ -404,7 +404,7 @@ if (isBrowser) {
   window.bell = {
     platform: 'web',
     async getConfig(): Promise<BellConfig> {
-      const endpoint = import.meta.env.VITE_BELL_TOKEN_ENDPOINT || window.location.origin
+      const endpoint = window.location.origin
       const url = new URL(endpoint)
       if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
         throw new Error('The BELL meeting server needs a secure HTTPS address.')

@@ -39,20 +39,13 @@ import {
 } from 'livekit-server-sdk'
 
 import { serveWebsite } from './static.js'
-import { codeOfRoom, createStore, hasCatalystCredentials, requestScope } from './store.js'
+import { codeOfRoom, createStore } from './store.js'
+import { AsyncLocalStorage } from 'node:async_hooks'
 
-/**
- * Catalyst AppSail chooses the port and announces it in
- * X_ZOHO_CATALYST_LISTEN_PORT; Render and most other hosts use PORT. Listening
- * on the wrong one is a bad failure mode: the process is healthy, the logs are
- * clean, and the platform marks the deployment dead because its health check
- * never reached anything.
- */
-const PORT = Number(
-  process.env.X_ZOHO_CATALYST_LISTEN_PORT || process.env.PORT || 8787,
-)
+const requestScope = new AsyncLocalStorage()
+const PORT = Number(process.env.PORT || 8787)
 const API_KEY = process.env.LIVEKIT_API_KEY || 'devkey'
-const API_SECRET = process.env.LIVEKIT_API_SECRET || 'secret-at-least-32-characters-long!!'
+const API_SECRET = process.env.LIVEKIT_API_SECRET || 'secret'
 const PUBLIC_LIVEKIT_URL = process.env.LIVEKIT_PUBLIC_URL || 'ws://localhost:7880'
 const HOST_KEY = process.env.BELL_HOST_KEY || ''
 const ALLOWED_ORIGIN = process.env.BELL_ALLOWED_ORIGIN || '*'
@@ -95,10 +88,12 @@ const encoder = new TextEncoder()
  * server, no hosting platform) keeps the convenient defaults.
  */
 const DEPLOYED =
-  Boolean(process.env.X_ZOHO_CATALYST_LISTEN_PORT) ||
   process.env.NODE_ENV === 'production' ||
   !/^wss?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(PUBLIC_LIVEKIT_URL)
-const DEV_SECRET = API_SECRET === 'secret-at-least-32-characters-long!!' || API_KEY === 'devkey'
+const DEV_SECRET = API_SECRET === 'secret' || API_SECRET === 'secret-at-least-32-characters-long!!' || API_KEY === 'devkey'
+if (DEPLOYED && !PUBLIC_LIVEKIT_URL.startsWith('wss://')) {
+  throw new Error('Production requires a secure LIVEKIT_PUBLIC_URL')
+}
 if (DEV_SECRET && DEPLOYED) {
   console.error('[bell] REFUSING TO START: LIVEKIT_API_KEY / LIVEKIT_API_SECRET are not set, and the development')
   console.error('[bell] defaults are public. Set both from your LiveKit project and restart.')
@@ -134,27 +129,15 @@ if (ALLOW_KEYLESS_ROOMS) console.warn('[bell] WARNING: BELL_ALLOW_KEYLESS_ROOMS=
 /* ------------------------------------------------------------------ *
  * State
  *
- * In memory, deliberately. A restart drops live join codes, which is
- * survivable for a meeting app and avoids standing up a database for what is
- * essentially a day's worth of six-character strings. Move it to Redis if you
- * ever run two token services behind a load balancer.
  * ------------------------------------------------------------------ */
-
-/**
- * Classes and registers, wherever they actually live.
- *
- * In memory on a laptop; in Catalyst Cache on Catalyst, where the platform
- * decides how many instances to run and a Map in one of them is invisible to
- * the others. See server/store.js.
- */
-const store = await createStore(MEETING_TTL_MS)
+const store = createStore(MEETING_TTL_MS)
 
 /**
  * The per-class host secret, derived rather than remembered.
  *
  * It used to be a random UUID held in this process. That made every host-only
  * action — ending the class, muting, removing, reading the register — answerable
- * only by the instance that happened to open the class. AppSail runs as many
+ * only by the instance that happened to open the class. A cluster may run as many
  * instances as it likes, so the host's "End class" could land on one that had
  * never heard of their class and be told "No such class", with nothing logged,
  * for a class plainly running. That is exactly what happened to DNDMFM.
@@ -424,11 +407,6 @@ function normaliseCode(value) {
 /**
  * Which process answered, and how it found the class.
  *
- * Catalyst runs several instances and spreads requests across them, and the
- * failures that causes are invisible from outside: a class found on one and
- * not another just looks like a flaky code. These two headers make it visible
- * without logs — `x-bell-instance` names the process, `x-bell-via` says whether
- * the class came from the shared store or had to be asked of LiveKit.
  */
 const INSTANCE = randomUUID().slice(0, 8)
 
@@ -731,15 +709,6 @@ async function issueToken({ room, name, email, role, roomConfig, allowCreate = f
   // whichever of them arrives first. See handleCreateMeeting.
   if (roomConfig) at.roomConfig = new RoomConfiguration(roomConfig)
 
-  /**
-   * Recorded for the host's register, but not waited for.
-   *
-   * The token does not depend on it, and with the shared store each roster
-   * update is a read and a write to Catalyst Cache — about 120 ms that every
-   * host and student used to sit through before they could connect. The
-   * register is a convenience for the host, not an access control, so landing
-   * a fraction of a second after the token is the right trade.
-   */
   store
     .addToRoster(room, { identity, name, email, role, joinedAt: Date.now() })
     .catch((err) => console.error(`[bell] could not record ${identity} in the register:`, err))
@@ -1343,30 +1312,28 @@ async function finishEnd(meeting, res) {
  * Server
  * ------------------------------------------------------------------ */
 
-// Every request runs inside requestScope, so the store can authenticate the
-// Catalyst SDK with it. See store.js.
-const server = http.createServer((req, res) => requestScope.run(req, () => handleRequest(req, res)))
+const server = http.createServer((req, res) => requestScope.run({}, async () => {
+  try {
+    await handleRequest(req, res)
+  } catch (err) {
+    console.error('[zpot] request failed', err)
+    if (!res.headersSent) send(res, 500, { error: 'Meeting service unavailable' })
+    else res.destroy()
+  }
+}))
 
 async function handleRequest(req, res) {
   if (req.method === 'OPTIONS') return send(res, 204, {})
-  await store.prune()
+
 
   const url = req.url || '/'
 
   if (req.method === 'GET' && url.startsWith('/health')) {
-    // No meeting count: with a shared store that number is not this instance's
-    // to report, and a per-instance figure would be read as a total.
-    // Let the first /health make the store's choice, so this reports what the
-    // service is really using rather than "pending".
-    await store.ready?.()
     return send(res, 200, {
       ok: true,
       livekit: PUBLIC_LIVEKIT_URL,
       store: store.kind,
-      // Why the shared store is not in use, when it is not. See store.js.
-      ...(store.note ? { storeNote: store.note } : null),
       instance: INSTANCE,
-      credentialed: hasCatalystCredentials(req),
     })
   }
 
@@ -1381,6 +1348,11 @@ async function handleRequest(req, res) {
   // reserved above, so no file that happens to be in the build can shadow an
   // API path. serveWebsite returns false when it has nothing to serve, which
   // falls through to the 404 below.
+  if (req.method === 'GET' && url.split('?')[0] === '/' && PUBLIC_LIVEKIT_URL.startsWith('wss://')) {
+    // Begin DNS and TLS while the browser is still loading the dashboard.
+    const origin = new URL(PUBLIC_LIVEKIT_URL.replace(/^wss:/, 'https:')).origin
+    res.setHeader('Link', '<' + origin + '>; rel=preconnect; crossorigin')
+  }
   if (await serveWebsite(req, res)) return
 
   if (req.method !== 'POST') return send(res, 404, { error: 'not found' })
@@ -1421,8 +1393,9 @@ async function handleRequest(req, res) {
   return send(res, 404, { error: 'not found' })
 }
 
-server.listen(PORT, () => {
-  console.log(`[bell] token service on http://0.0.0.0:${PORT}`)
+const bind = process.env.BELL_BIND || '127.0.0.1'
+server.listen(PORT, bind, () => {
+  console.log(`[bell] token service on http://${bind}:${PORT}`)
   console.log(`[bell] handing out tokens for ${PUBLIC_LIVEKIT_URL}`)
   if (EMAIL_DOMAIN) console.log(`[bell] restricted to @${EMAIL_DOMAIN} email addresses`)
   console.log(`[bell] class state: ${store.kind}`)

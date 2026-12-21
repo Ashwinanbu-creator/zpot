@@ -1,18 +1,24 @@
-# Trial deployment. Free instances can sleep/restart and lose active codes.
-# Review service pricing before upgrading. Run a single instance: state is in memory.
+# Free single instance. SQLite resets on redeploy or restart.
 services:
   - type: web
-    name: bell
+    name: zpot
     runtime: node
     plan: free
+    region: singapore
     buildCommand: npm ci --include=dev && npm ci --prefix server && npm run build:web
     startCommand: node server/index.js
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
-        value: 22
+        value: "24"
       - key: NODE_ENV
         value: production
+      - key: BELL_BIND
+        value: "0.0.0.0"
+      - key: BELL_DB_PATH
+        value: /tmp/zpot.sqlite
+      - key: BELL_TRUST_PROXY
+        value: "1"
       - key: ELECTRON_SKIP_BINARY_DOWNLOAD
         value: "1"
       - key: LIVEKIT_PUBLIC_URL
@@ -21,5 +27,3 @@ services:
         sync: false
       - key: LIVEKIT_API_SECRET
         sync: false
-      - key: BELL_HOST_KEY
-        generateValue: true

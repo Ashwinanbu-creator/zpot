@@ -2,7 +2,7 @@
   "name": "bell",
   "productName": "Zpot",
   "version": "3.0.0",
-  "description": "Bell — meetings, classes and watch parties, with tasks, notes and a calendar.",
+  "description": "Bell \u2014 meetings, classes and watch parties, with tasks, notes and a calendar.",
   "author": {
     "name": "Anbarasan V",
     "email": "anbarasan.v@zohocorp.com"
@@ -11,8 +11,8 @@
   "main": "dist-electron/main.js",
   "bell": {
     "_comment": "Baked into every build. Set it with ./scripts/set-server.sh before npm run dist:mac, so the .dmg you hand out already knows where the server is.",
-    "livekitUrl": "wss://bell-y0hz65g8.livekit.cloud",
-    "tokenEndpoint": "https://bell-50046116829.development.catalystappsail.in",
+    "livekitUrl": "ws://localhost:7880",
+    "tokenEndpoint": "http://localhost:8787",
     "defaultClassName": "Booking reading class",
     "emailDomain": "",
     "recordingsDir": "",
@@ -26,7 +26,6 @@
     "build:electron": "tsc -p tsconfig.electron.json",
     "build:renderer": "vite build",
     "build:web": "vite build --mode web",
-    "build:catalyst": "vite build --mode catalyst && node scripts/stage-catalyst.mjs",
     "build": "npm run build:electron && npm run build:renderer",
     "dev": "npm run build:electron && concurrently -k -n VITE,ELECTRON -c cyan,yellow \"vite\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
     "start": "npm run build && electron .",
@@ -37,9 +36,8 @@
     "server": "node server/index.js",
     "server:up": "docker compose -f server/docker-compose.yml up -d",
     "server:down": "docker compose -f server/docker-compose.yml down",
-    "serve:web": "node scripts/serve-web.mjs",
-    "web": "npm run build:web && node scripts/serve-web.mjs",
-    "deploy:catalyst": "npm run build:catalyst && node scripts/deploy-catalyst.mjs",
+    "serve:web": "node server/index.js",
+    "web": "npm run build:web && npm run serve:web",
     "models": "node scripts/fetch-models.mjs",
     "app:local": "npm run models && npm run build && electron-builder --mac --arm64 --dir -c.mac.identity=null && bash scripts/sign-local.sh"
   },

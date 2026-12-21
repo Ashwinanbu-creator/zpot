@@ -14,7 +14,7 @@ const port = await new Promise((resolve) => {
 
 const hostKey = randomBytes(32).toString('hex')
 const child = spawn(process.execPath, ['server/index.js'], {
-  env: { ...process.env, PORT: String(port), NODE_ENV: 'production', BELL_REQUIRE_HOST_KEY: '1', BELL_TRUST_PROXY: '1',
+  env: { ...process.env, BELL_DB_PATH: ':memory:', PORT: String(port), NODE_ENV: 'production', BELL_REQUIRE_HOST_KEY: '1', BELL_TRUST_PROXY: '1',
     LIVEKIT_API_KEY: 'deployment-test', LIVEKIT_API_SECRET: randomBytes(32).toString('hex'),
     LIVEKIT_PUBLIC_URL: 'wss://example.invalid', BELL_HOST_KEY: hostKey },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -30,6 +30,8 @@ try {
   const page = await fetch(`${base}/?code=WEB123`)
   assert.equal(page.status, 200)
   assert.match(page.headers.get('content-type'), /text\/html/)
+  assert.match(page.headers.get('link'), /example\.invalid.*preconnect/)
+  assert.equal((await (await fetch(base + '/health')).json()).store, 'sqlite')
   const html = await page.text()
   const asset = html.match(/src="([^"]+\.js)"/)[1]
   assert.equal((await fetch(new URL(asset, base))).status, 200)

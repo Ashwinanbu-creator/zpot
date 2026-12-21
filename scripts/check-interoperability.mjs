@@ -1,20 +1,7 @@
 import { randomInt } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 
-const base = process.argv[2] || 'https://bell-50046116829.development.catalystappsail.in'
-const envText = await readFile(new URL('../server/.env.deploy', import.meta.url), 'utf8')
-const env = Object.fromEntries(
-  envText
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#') && line.includes('='))
-    .map((line) => {
-      const at = line.indexOf('=')
-      return [line.slice(0, at).trim(), line.slice(at + 1).trim().replace(/^['"]|['"]$/g, '')]
-    }),
-)
-
-if (!env.BELL_HOST_KEY) throw new Error('server/.env.deploy has no BELL_HOST_KEY')
+const base = process.argv[2] || 'http://127.0.0.1:8787'
+const env = process.env
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 let code = ''

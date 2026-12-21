@@ -316,8 +316,8 @@ function storedConfig(): BellConfig {
   // those two exact legacy localhost values strand the desktop app on a server
   // that exists only on the user's own Mac.
   if (
-    fromDisk.tokenEndpoint === 'http://localhost:8787' &&
-    fromDisk.livekitUrl === 'ws://localhost:7880' &&
+    ((fromDisk.tokenEndpoint === 'http://localhost:8787' && fromDisk.livekitUrl === 'ws://localhost:7880') ||
+      fromDisk.tokenEndpoint?.startsWith('https://bell-50046116829.development.catalystappsail.in')) &&
     baked.tokenEndpoint && baked.livekitUrl
   ) {
     merged.tokenEndpoint = baked.tokenEndpoint

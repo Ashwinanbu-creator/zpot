@@ -4,18 +4,7 @@ import react from '@vitejs/plugin-react'
 import pkg from './package.json'
 
 export default defineConfig(({ mode }) => {
-  /**
-   * The two browser builds.
-   *
-   * `web` points the page at a token service somewhere else (.env.web);
-   * `catalyst` is the hosted one, where the AppSail serves the page and the API
-   * from a single origin (.env.catalyst). Nothing about the *output* differs —
-   * and it must not, because a catalyst build that fell through to the Electron
-   * branch would compile for chrome128, which is not what a class full of
-   * Safari and Firefox is running, and would write over dist/, the renderer the
-   * desktop app loads.
-   */
-  const isWeb = mode === 'web' || mode === 'catalyst'
+  const isWeb = mode === 'web'
   return {
     plugins: [react()],
     /**
