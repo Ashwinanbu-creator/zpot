@@ -1,20 +1,5 @@
 # Bell
 
-## Browser deployment (new)
-
-The browser version supports hosting and joining with camera, microphone, chat,
-and meeting links. Desktop browsers with screen-capture support can share a tab
-or window. Phone browsers can host camera/voice classes; screen sharing depends
-on browser support. The embedded browser/PDF workspace and green-screen
-composition remain features of the Mac application.
-
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the prepared Render + LiveKit Cloud trial.
-The browser build is `npm run build:web`; the server serves it from `dist-web`.
-**Preparation is complete locally; an online deployment and multi-device media
-test still require hosting accounts and a LiveKit project.**
-
-The original Mac application documentation follows.
-
 A macOS meeting app where the host's **workspace** — a live browser and PDF
 reader — is the meeting, and the host stands in front of it, keyed off a green
 screen.
@@ -63,7 +48,8 @@ class.
 
 ```
 ┌──────────────────────────────────────────────────┬──────────┐
-│ Google │ Ulaa │ PDF │  ← ← ↻  [ search / URL ]   │          │
+│ [ Nagercoil rainfall ×│ syllabus.pdf ×│ + ]      │          │
+│ PDF │  ← → ↻  [ search / URL ]                     │          │
 │                                                  │          │
 │   live browser or PDF        ┌──────────┐        │   chat   │
 │                              │ speaking │        │   25%    │
@@ -304,6 +290,62 @@ is another reason step 3 is worth doing.
 Screen Recording is only for whoever shares a workspace. Participants need
 nothing beyond a normal install — worth saying up front, or forty-four people
 will go hunting for a setting they do not need.
+
+---
+
+## Shipping updates
+
+Once Bell is on ninety Macs, you need to be able to change it without asking
+ninety people to download anything. That is what this does.
+
+### The hard requirement
+
+**macOS auto-update only works on a signed app.** Squirrel — the updater
+underneath — refuses to apply an update whose signature it cannot verify, and it
+fails *silently*: no error for the user, they simply stay on the old version
+forever while your release sits on the server. So signing is no longer optional
+once you want updates. Apple Developer account, $99/yr.
+
+### Setting it up, once
+
+1. Change the `publish.url` in `electron-builder.yml` to your own server. Do
+   this **before the first release** — an app that has already shipped cannot be
+   told a new update URL except by another update, and if the URL was wrong
+   there is no update to send.
+2. Serve the files. `docker compose up -d` now includes a small nginx that
+   serves `server/updates/` on port 8080; put it behind your TLS terminator at
+   the same URL you just set.
+
+### Every release after that
+
+```bash
+./scripts/release.sh patch --upload user@host:/srv/bell/updates
+```
+
+That bumps the version, builds, and uploads. Installed copies notice within four
+hours, or immediately the next time someone opens Bell.
+
+Three files go out, and all three matter:
+
+| File | Role |
+|---|---|
+| `Bell-<v>-arm64.dmg` | What a new person downloads |
+| `Bell-<v>-arm64-mac.zip` | What **existing copies update from** — Squirrel cannot use a .dmg |
+| `latest-mac.yml` | The feed that tells apps a new version exists |
+
+Upload the zip and dmg **before** the feed. The feed is the trigger; if it lands
+first, every app tries to fetch a zip that is not there yet. The script already
+does them in that order.
+
+### What people actually experience
+
+Nothing, mostly. The update downloads in the background and installs the next
+time they quit Bell. If they want it sooner there is a **Restart now** button —
+but it only ever appears in the lobby.
+
+That last part is deliberate. An update that restarts the app during a class
+would drop ninety people mid-sentence, so Bell will not do it. Being one version
+behind for an afternoon is strictly better than that.
 
 ---
 

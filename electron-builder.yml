@@ -1,5 +1,5 @@
 appId: com.zohocorp.bell
-productName: Bell
+productName: Zpot
 copyright: Copyright © 2026 Zoho Corporation
 
 directories:
@@ -17,12 +17,36 @@ files:
   - dist-electron/**/*
   - package.json
   - "!**/*.map"
+  # The speech recogniser brings the ONNX Runtime with it, and the package
+  # carries every platform's native binaries. A Mac build needs one of them;
+  # the other two are 200 MB of Windows and Linux libraries that would ride
+  # along in every download and every update.
+  - "!node_modules/onnxruntime-node/bin/napi-v*/win32/**"
+  - "!node_modules/onnxruntime-node/bin/napi-v*/linux/**"
+  # Nothing else is trimmed from transformers on purpose: its Node entry is
+  # dist/transformers.node.{cjs,mjs} and the WASM beside it is a fallback path,
+  # so a glob that looked safe could remove the thing that actually loads.
+
+# Subtitles ship inside the app: Whisper (speech to text), Silero (voice
+# detection) and NLLB (translation), about 1.1 GB, in Resources/models. Anyone
+# who installs Bell has working subtitles with no download, offline included.
+# `npm run models` gathers them (the dist scripts run it first).
+extraResources:
+  - from: models
+    to: models
+    filter: ["**/*", "!**/*.part"]
 
 mac:
   category: public.app-category.business
   icon: build/icon.png
   target:
+    # The .dmg is what a person downloads and installs the first time.
     - target: dmg
+      arch: [arm64]
+    # The .zip is what auto-update consumes. Squirrel.Mac cannot apply an
+    # update from a .dmg, so leaving this out silently breaks updates while
+    # everything else still looks fine.
+    - target: zip
       arch: [arm64]
   darkModeSupport: true
   hardenedRuntime: true
@@ -34,19 +58,38 @@ mac:
     # the app declares why it wants them. The strings are shown in the system
     # permission dialogs.
     NSCameraUsageDescription: >-
-      Bell uses your camera so you appear in the meeting. As host, your camera is
+      Zpot uses your camera so you appear in the meeting. As host, your camera is
       keyed against your green screen and placed over your shared workspace.
-    NSMicrophoneUsageDescription: Bell uses your microphone so people in the meeting can hear you.
+    NSMicrophoneUsageDescription: Zpot uses your microphone so people in the meeting can hear you.
     NSScreenCaptureDescription: >-
-      Bell captures its own window so participants can see the workspace you are
+      Zpot captures its own window so participants can see the workspace you are
       sharing.
     NSLocalNetworkUsageDescription: >-
-      Bell connects to your organisation's meeting server, which may be on the
+      Zpot connects to your organisation's meeting server, which may be on the
       local network.
     LSMinimumSystemVersion: "12.0"
 
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+  # Windows does not gate screen capture, so hosting there needs none of the
+  # Screen Recording setup macOS demands. Camera and microphone are still
+  # governed by Windows privacy settings.
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Zpot
+  # Required for electron-updater on Windows: a differential update needs the
+  # installer to be able to replace a running app.
+  deleteAppDataOnUninstall: false
+
 dmg:
-  title: Bell ${version}
+  title: Zpot ${version}
   contents:
     - x: 140
       y: 190
@@ -56,7 +99,21 @@ dmg:
       type: link
       path: /Applications
 
+# Where the app looks for updates, and where electron-builder writes the feed
+# file (latest-mac.yml) describing the newest version. Any plain web server
+# will do — this is three static files, not an API.
+#
+# Change the URL to your own server before the first release: an app that has
+# shipped cannot be told a new update URL except by another update.
+publish:
+  provider: generic
+  url: https://bell.zoho.internal/updates
+  channel: latest
+
 # Notarisation is off by default so `npm run dist:mac` works without an Apple
 # Developer account. Turn it on (and set APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD /
 # APPLE_TEAM_ID in the environment) before distributing beyond your own Mac.
+#
+# NOTE: auto-update on macOS REQUIRES a signed app. Squirrel.Mac refuses to
+# apply an update whose signature it cannot verify, and it fails quietly.
 afterSign: null

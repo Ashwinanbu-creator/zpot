@@ -5,7 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- CSP is applied as a response header from the main process (packaged
          builds only) so that Vite's dev-time inline preamble still works. -->
-    <title>Bell</title>
+    <title>Zpot</title>
+
+    <!--
+      Icons and the web app manifest.
+
+      Without these a shortcut has nothing to show: "Add to Home Screen" on a
+      phone, and a Dock or Chrome shortcut on a Mac, read these tags and nothing
+      else. The logo the app imports in React is hashed into assets/ and is
+      invisible to any of them, which is why the shortcut came out blank.
+
+      Relative hrefs on purpose: the same index.html is loaded from file:// by
+      the packaged Electron app, where a root-absolute path resolves to the
+      filesystem root and quietly 404s. Inside the manifest the paths stay
+      absolute, because start_url and scope are matched against the origin.
+
+      apple-touch-icon is a separate tag because iOS ignores the manifest for
+      home-screen icons; it looks for that name and 180x180 specifically.
+    -->
+    <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="./icon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#151922" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Zpot" />
   </head>
   <body>
     <div id="root"></div>

@@ -15,18 +15,27 @@ type Props = {
 /**
  * How many participants get a live video tile at once.
  *
- * Not a cosmetic limit. Every live tile is a decoded video stream on the host's
- * Mac, and a 90-person class would otherwise mean ninety of them — enough to
- * flatten the machine that is also compositing and encoding the workspace. The
- * rest get an avatar, which costs nothing, and LiveKit's adaptive streaming
- * stops pulling video for them at all.
- *
- * Raise it if hosts run on machines with headroom; nine fills a 1440-wide strip.
+ * Not a cosmetic limit. Every live tile is a decoded video stream on the
+ * viewer's machine, and the host's is also compositing and encoding the
+ * workspace. The rest get an avatar, which costs nothing, and LiveKit's adaptive
+ * streaming stops pulling video for them at all.
  */
 const MAX_LIVE_TILES = 9
 
 /**
- * The host's filmstrip: everyone in the class, speakers ringed.
+ * How many tiles are put in the DOM at all.
+ *
+ * Distinct from the limit above, and the one that matters at scale. A class of a
+ * thousand would otherwise mean a thousand buttons in a scroller, rebuilt every
+ * time the participant list is refreshed — several times a second. Nobody can
+ * read past the first dozen in a horizontal strip anyway; the People tab is
+ * where a big class is actually browsed, and it has a search box.
+ */
+const MAX_TILES = 12
+
+/**
+ * The filmstrip along the bottom bar: who is here, speakers ringed, raised
+ * hands flagged.
  *
  * Horizontal rather than a grid so a big class never steals height from the
  * workspace — the workspace is the point of the meeting.
@@ -35,9 +44,9 @@ export function ParticipantStrip({ people, cameraTracks, onSelect, onShowAll }: 
   const others = useMemo(() => people.filter((p) => p.role !== 'host'), [people])
 
   /**
-   * Who is worth a live tile: whoever is talking, then whoever talked most
-   * recently, then the rest alphabetically. In a big class the people who have
-   * actually participated stay on screen instead of whoever's name starts with A.
+   * Who is worth a tile: whoever is talking, then whoever talked most recently,
+   * then the rest alphabetically. In a big class the people who have actually
+   * taken part stay on screen instead of whoever's name starts with A.
    */
   const ranked = useMemo(() => {
     return [...others].sort((a, b) => {
@@ -47,12 +56,14 @@ export function ParticipantStrip({ people, cameraTracks, onSelect, onShowAll }: 
     })
   }, [others])
 
+  const shown = useMemo(() => ranked.slice(0, MAX_TILES), [ranked])
   const liveIds = useMemo(
     () => new Set(ranked.slice(0, MAX_LIVE_TILES).map((p) => p.identity)),
     [ranked],
   )
 
-  const hidden = Math.max(0, others.length - MAX_LIVE_TILES)
+  const hidden = Math.max(0, others.length - shown.length)
+
 
   return (
     <div className="strip">
@@ -63,7 +74,7 @@ export function ParticipantStrip({ people, cameraTracks, onSelect, onShowAll }: 
 
       {others.length === 0 && <p className="strip-empty">Nobody else has joined yet.</p>}
 
-      {ranked.map((p) => {
+      {shown.map((p) => {
         const live = liveIds.has(p.identity) && p.camOn && cameraTracks[p.identity]
         return (
           <button
@@ -88,7 +99,7 @@ export function ParticipantStrip({ people, cameraTracks, onSelect, onShowAll }: 
       {hidden > 0 && onShowAll && (
         <button className="strip-more" onClick={onShowAll} title="Open the full list">
           <b>+{hidden}</b>
-          <span>video off to keep the class smooth</span>
+          <span>more in the class — open People to find anyone</span>
         </button>
       )}
     </div>

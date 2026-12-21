@@ -4,11 +4,22 @@ dist-web/
 .env.*
 !.env.example
 !.env.web.example
+!/.env.catalyst
+!/server/.env.deploy.example
 dist-electron/
 release/
 server/node_modules/
 server/.env
+# Staged into the AppSail bundle by scripts/stage-catalyst.mjs; built, not source.
+server/dist-web/
 .env
 .DS_Store
 *.log
 .run/
+vendor/
+
+# Downloaded AI models (scripts/fetch-models.mjs): hundreds of MB each, never committed.
+models/
+# Illustrator autosave/temp files
+~ai-*.tmp
+*.tmp

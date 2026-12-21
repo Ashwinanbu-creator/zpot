@@ -1,5 +1,7 @@
+import { ThemeToggle } from './ThemeToggle'
 import { useEffect, useState } from 'react'
 import { Logo } from './Logo'
+import { PeopleIcon, SidebarIcon } from './Icons'
 import { isBrowser } from '../lib/platform'
 import type { Role } from '../types'
 import type { RoomStatus } from '../hooks/useBellRoom'
@@ -10,6 +12,35 @@ type Props = {
   role: Role
   status: RoomStatus
   startedAt: number
+  /** Everyone sees these, host and participant alike — see the chips below. */
+  recording?: boolean
+  paused?: boolean
+  /**
+   * Web host only: choose, or swap, what the class is watching.
+   *
+   * It lives up here rather than over the workspace because the workspace is
+   * the picture being published — a control sitting on it is a control the
+   * class can see. The title bar is outside that, which is the same reason the
+   * register is a side column rather than a pop-up.
+   */
+  onShareScreen?: () => void
+  /** Zpot 3: the desktop class host shares a screen or window, not "the workspace". */
+  shareLabel?: string
+  onStopSharing?: () => void
+  sharing?: boolean
+  shareBusy?: boolean
+  /**
+   * The register has been dragged out into its own window.
+   *
+   * When it has, this is the only way back — the side panel is showing chat
+   * and nothing else, so the control to undo it cannot live there. It sits up
+   * here beside Live, which is where the host's eye already goes.
+   */
+  peopleDetached?: boolean
+  onRestorePeople?: () => void
+  /** Chat, people, notes and tasks: open or folded away. */
+  sidebarOpen?: boolean
+  onToggleSidebar?: () => void
 }
 
 function useElapsed(startedAt: number) {
@@ -26,10 +57,29 @@ function useElapsed(startedAt: number) {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
 }
 
-export function TopBar({ className, code, role, status, startedAt }: Props) {
+export function TopBar({
+  className,
+  code,
+  role,
+  status,
+  startedAt,
+  recording,
+  paused,
+  onShareScreen,
+  shareLabel,
+  onStopSharing,
+  sharing,
+  shareBusy,
+  peopleDetached,
+  onRestorePeople,
+  sidebarOpen,
+  onToggleSidebar,
+}: Props) {
   const elapsed = useElapsed(startedAt)
   const [copied, setCopied] = useState(false)
-  const pretty = code.length > 3 ? `${code.slice(0, 3)}-${code.slice(3)}` : code
+  // ABC-DEF for a class, ABCD-EFGH for a meeting room.
+  const half = code.length === 8 ? 4 : 3
+  const pretty = code.length > half ? `${code.slice(0, half)}-${code.slice(half)}` : code
 
   async function copy() {
     try {
@@ -51,7 +101,7 @@ export function TopBar({ className, code, role, status, startedAt }: Props) {
       <div className="traffic-gap" />
       <div className="mark">
         <Logo className="markicon" />
-        ZS Bell
+        Zpot
       </div>
 
       <div className="meta">
@@ -71,9 +121,71 @@ export function TopBar({ className, code, role, status, startedAt }: Props) {
       <span className={`chip role${role === 'host' ? ' host' : ''}`}>
         {role === 'host' ? 'Host' : 'Participant'}
       </span>
+      {onShareScreen && (
+        <button
+          className={`chip share${sharing ? ' on' : ''}`}
+          onClick={onShareScreen}
+          disabled={shareBusy}
+          title={
+            sharing
+              ? 'Pick a different screen, window or tab for the class to watch'
+              : 'Pick what the class watches'
+          }
+        >
+          {shareBusy ? 'Please wait…' : sharing ? 'Re-share' : shareLabel ?? 'Share workspace'}
+        </button>
+      )}
+      {sharing && onStopSharing && (
+        <button
+          className="chip stop-share"
+          onClick={onStopSharing}
+          disabled={shareBusy}
+          title="Stop sharing with the class"
+        >
+          Stop sharing
+        </button>
+      )}
+
       <div className="spacer" />
+
+      {/* Shown to everyone, not just the host who switched it on. Being recorded
+          without being told is not something to leave to the host remembering to
+          mention it, and a class that has quietly gone to a break should say so
+          rather than looking like a frozen stream. */}
+      {paused && <span className="chip warn">Paused</span>}
+      {recording && (
+        <span className="chip rec" title="This class is being recorded">
+          <span className="rec-dot" />
+          Recording
+        </span>
+      )}
+
+      {peopleDetached && onRestorePeople && (
+        <button
+          className="chip people-back"
+          onClick={onRestorePeople}
+          title="Bring the register back into the side panel"
+        >
+          <PeopleIcon className="ico xs" />
+          People
+        </button>
+      )}
+
+      {onToggleSidebar && (
+        <button
+          className={`chip sidebar-toggle${sidebarOpen ? '' : ' closed'}`}
+          onClick={onToggleSidebar}
+          aria-expanded={!!sidebarOpen}
+          title={sidebarOpen ? 'Hide chat, people, notes and tasks' : 'Show chat, people, notes and tasks'}
+        >
+          <SidebarIcon className="ico xs" />
+          {sidebarOpen ? 'Close sidebar' : 'Show sidebar'}
+        </button>
+      )}
+
       {status === 'reconnecting' && <span className="chip warn">Reconnecting…</span>}
       {status === 'connected' && <span className="chip live">Live</span>}
+      <ThemeToggle className="in-topbar" />
     </header>
   )
 }

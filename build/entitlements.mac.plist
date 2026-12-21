@@ -22,10 +22,18 @@
     <key>com.apple.security.device.audio-input</key>
     <true/>
 
-    <!-- Reaching the meeting server, and opening PDFs the host picks. -->
+    <!-- Reaching the meeting server. -->
     <key>com.apple.security.network.client</key>
     <true/>
-    <key>com.apple.security.files.user-selected.read-only</key>
+
+    <!-- Folders the person picks in a dialog: the PDF they open, and the folder
+         recordings and clips are written to.
+
+         read-WRITE, not read-only. Recording to a folder of their choosing is
+         the entire point of the folder picker, and the recorder and the clip
+         sink both write there. The read-only form was enough for opening a PDF
+         and silently wrong for everything else. -->
+    <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
   </dict>
 </plist>

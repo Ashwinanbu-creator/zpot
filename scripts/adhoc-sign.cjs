@@ -27,7 +27,40 @@ function walkDylibs(dir) {
   })
 }
 
+/**
+ * Electron fuses, flipped before anything is signed (flipping changes the
+ * binary, which would break a signature made first).
+ *
+ * Without them, any program on the Mac could start Zpot's own binary as a plain
+ * Node.js interpreter (ELECTRON_RUN_AS_NODE) or with a debugger attached
+ * (--inspect) and run its own code *as Zpot* — inheriting the camera,
+ * microphone and Screen Recording permissions the host granted Zpot. Asar
+ * integrity stops the app's code being swapped inside the bundle.
+ */
+async function flipSecurityFuses(context) {
+  const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses')
+  const name = context.packager.appInfo.productFilename
+  const binary =
+    context.electronPlatformName === 'darwin'
+      ? path.join(context.appOutDir, `${name}.app`, 'Contents', 'MacOS', name)
+      : context.electronPlatformName === 'win32'
+        ? path.join(context.appOutDir, `${name}.exe`)
+        : path.join(context.appOutDir, context.packager.executableName)
+  await flipFuses(binary, {
+    version: FuseVersion.V1,
+    resetAdHocDarwinSignature: context.electronPlatformName === 'darwin',
+    [FuseV1Options.RunAsNode]: false,
+    [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+    [FuseV1Options.EnableNodeCliInspectArguments]: false,
+    [FuseV1Options.EnableCookieEncryption]: true,
+    [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
+    [FuseV1Options.OnlyLoadAppFromAsar]: true,
+  })
+  console.log('  • security fuses flipped (no run-as-node, no inspector, asar integrity on)')
+}
+
 exports.default = async function adhocSign(context) {
+  await flipSecurityFuses(context)
   if (context.electronPlatformName !== 'darwin') return
 
   const app = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`)

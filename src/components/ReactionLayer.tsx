@@ -3,7 +3,7 @@ import type { Reaction } from '../types'
 /**
  * Reactions floating up the side panel.
  *
- * Deliberately rendered here and not over the workspace: Bell publishes the
+ * Deliberately rendered here and not over the workspace: Zpot publishes the
  * class by capturing the workspace rectangle, so anything drawn inside it is
  * encoded and sent. Reactions already reach everyone over the data channel and
  * each client draws its own — putting them in the captured rect would send a

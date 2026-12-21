@@ -22,6 +22,7 @@ export function ProfileScreen({ existing, emailDomain, onSaved, onCancel }: Prop
   const [name, setName] = useState(existing?.name ?? '')
   const [email, setEmail] = useState(existing?.email ?? '')
   const [touched, setTouched] = useState({ name: false, email: false })
+  const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -43,7 +44,9 @@ export function ProfileScreen({ existing, emailDomain, onSaved, onCancel }: Prop
   const valid = !nameError && !emailError
 
   async function save() {
-    if (!valid || saving) return
+    if (saving) return
+    setSubmitted(true)
+    if (!valid) return
     setSaving(true)
     try {
       const saved = await window.bell.saveProfile({ name: trimmedName, email: trimmedEmail })
@@ -59,7 +62,7 @@ export function ProfileScreen({ existing, emailDomain, onSaved, onCancel }: Prop
         <div className="wordmark">
           <Logo className="wordmark-icon" />
           <div>
-            <h1>BELL</h1>
+            <h1>Zpot</h1>
             <p>{existing ? 'Update your details.' : 'Tell us who you are, once.'}</p>
           </div>
         </div>
@@ -75,7 +78,7 @@ export function ProfileScreen({ existing, emailDomain, onSaved, onCancel }: Prop
             autoComplete="name"
             autoFocus
           />
-          {touched.name && nameError && <p className="field-error">{nameError}</p>}
+          {(touched.name || submitted) && nameError && <p className="field-error">{nameError}</p>}
         </div>
 
         <div className="field">
@@ -91,11 +94,11 @@ export function ProfileScreen({ existing, emailDomain, onSaved, onCancel }: Prop
             autoComplete="email"
             spellCheck={false}
           />
-          {touched.email && emailError && <p className="field-error">{emailError}</p>}
+          {(touched.email || submitted) && emailError && <p className="field-error">{emailError}</p>}
         </div>
 
         <div className="role-row">
-          <button className="role-btn primary" disabled={!valid || saving} onClick={save}>
+          <button className="role-btn primary wide" disabled={saving} onClick={save}>
             <strong>{saving ? 'Saving…' : existing ? 'Save changes' : 'Continue'}</strong>
             <span>Your name and email are shown to the host of any meeting you join</span>
           </button>
@@ -108,7 +111,7 @@ export function ProfileScreen({ existing, emailDomain, onSaved, onCancel }: Prop
         </div>
 
         <p className="lobby-note">
-          {isBrowser ? 'Saved for this browser tab and sent to the BELL meeting server.' : "Stored on this Mac and sent only to your organisation's Bell server."}
+          {isBrowser ? 'Saved in this browser until you sign out, and sent to the BELL meeting server.' : "Stored on this Mac and sent only to your organisation's Zpot server."}
           {' '}Other participants see your name; only the host sees your email.
         </p>
       </div>

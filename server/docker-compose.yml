@@ -1,27 +1,60 @@
 # Bell meeting infrastructure.
 #
-#   cp ../.env.example .env      # then edit it
+#   ../scripts/server-setup.sh bell.zoho.internal you@zohocorp.com
 #   docker compose up -d
 #
-# Bridge networking with published ports, so this file works unchanged on
-# Docker Desktop for Mac and on a Linux VM. On a busy Linux host you can switch
-# LiveKit to network_mode: host for slightly lower overhead — but then drop the
-# ports block, since the two are mutually exclusive.
+# Four services:
+#   caddy    TLS, and the only thing exposed on 80/443
+#   livekit  the SFU — media and TURN, which do not go through Caddy
+#   token    classes, join codes, the register
+#   updates  static files: the .dmg, the update .zip and the feed
+#
+# Ports that must be open on the firewall and the security group:
+#   TCP  80, 443    Caddy (HTTP redirect, HTTPS, WSS signalling)
+#   UDP  7882       WebRTC media, multiplexed
+#   UDP  3478       TURN
+#   TCP  5349       TURN over TLS
+#
+# The UDP ports are the ones people forget. Without them everything falls back
+# to TCP relay and the shared workspace visibly softens.
 
 services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - token
+      - livekit
+      - updates
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/etc/caddy/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      BELL_DOMAIN: "${BELL_DOMAIN:?run scripts/server-setup.sh first}"
+      BELL_ADMIN_EMAIL: "${BELL_ADMIN_EMAIL:-}"
+
   livekit:
     image: livekit/livekit-server:latest
     restart: unless-stopped
     command: --config /etc/livekit.yaml
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
+      # TURN over TLS is terminated by LiveKit itself, so it needs the same
+      # certificate Caddy serves. Keep one copy, read by both.
+      - ./certs:/etc/livekit/certs:ro
     environment:
       # The single source of truth for the key pair.
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-bellkey}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in server/.env}"
     ports:
-      - "7880:7880" # signalling (WebSocket)
-      - "7881:7881" # TCP media fallback
-      - "7882:7882/udp" # all media, multiplexed onto one port
+      # Signalling is reached through Caddy, so 7880 is not published.
+      - "7882:7882/udp" # media, multiplexed onto one port
+      - "3478:3478/udp" # TURN
+      - "5349:5349"     # TURN over TLS
 
   token:
     image: node:20-alpine
@@ -36,12 +69,25 @@ services:
       PORT: 8787
       LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:-bellkey}"
       LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in server/.env}"
-      # What the Mac app is told to connect to. Must be reachable from the Macs,
-      # so on a real deployment this is the server's hostname, not localhost.
-      LIVEKIT_PUBLIC_URL: "${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}"
+      # What the Mac app is told to connect to — the public name, over TLS.
+      LIVEKIT_PUBLIC_URL: "${LIVEKIT_PUBLIC_URL:?set LIVEKIT_PUBLIC_URL in server/.env}"
+      # How this service reaches LiveKit's HTTP API, on the internal network.
+      LIVEKIT_HOST_URL: "http://livekit:7880"
       BELL_HOST_KEY: "${BELL_HOST_KEY:?set BELL_HOST_KEY in server/.env}"
-      # Optional: refuse anyone whose email is not on this domain.
       BELL_EMAIL_DOMAIN: "${BELL_EMAIL_DOMAIN:-}"
       BELL_MEETING_TTL_HOURS: "${BELL_MEETING_TTL_HOURS:-12}"
-    ports:
-      - "8787:8787"
+      # Caddy sets X-Forwarded-For; without this every request looks like it
+      # came from Caddy and one abuser rate-limits the whole company.
+      BELL_TRUST_PROXY: "1"
+
+  # Three static files behind Caddy at /updates. Kept separate from the token
+  # service so a 100 MB download never competes with issuing a join token.
+  updates:
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes:
+      - ./updates:/usr/share/nginx/html:ro
+
+volumes:
+  caddy-data:
+  caddy-config:

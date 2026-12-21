@@ -1,0 +1,73 @@
+# TLS for everything Bell serves over HTTP.
+#
+# One hostname, three back ends, routed by path — so there is one certificate
+# to renew and one DNS record to own:
+#
+#   wss://<domain>/rtc        LiveKit signalling  (what the app dials)
+#   https://<domain>/updates  app downloads + the update feed
+#   https://<domain>/         the token service    (classes, codes, roster)
+#
+# Media does NOT come through here. WebRTC media is UDP straight to the SFU on
+# port 7882, and TURN is its own thing on 3478/5349 — a reverse proxy has no
+# part in either.
+#
+# Caddy gets and renews the certificate by itself. On an internal domain that
+# public Let's Encrypt cannot reach, see the note at the bottom.
+
+{
+	email {$BELL_ADMIN_EMAIL}
+}
+
+{$BELL_DOMAIN} {
+	encode zstd gzip
+
+	# --- LiveKit signalling -------------------------------------------------
+	# The client connects to wss://<domain> and talks to /rtc. Caddy upgrades
+	# WebSockets on its own; nothing extra is needed for that.
+	@livekit path /rtc /rtc/*
+	handle @livekit {
+		reverse_proxy livekit:7880
+	}
+
+	# --- Updates and downloads ---------------------------------------------
+	# handle_path strips the prefix, so /updates/latest-mac.yml reaches nginx
+	# as /latest-mac.yml.
+	handle_path /updates/* {
+		reverse_proxy updates:80
+		header Cache-Control "no-cache"
+	}
+
+	# --- Token service ------------------------------------------------------
+	handle {
+		reverse_proxy token:8787 {
+			# So the service's rate limiter sees the real client rather than
+			# Caddy. Set BELL_TRUST_PROXY=1 in server/.env to make it read this,
+			# otherwise one abuser throttles the whole company.
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}
+
+# ---------------------------------------------------------------------------
+# On an internal-only domain
+#
+# Let's Encrypt has to reach the host over the public internet. If
+# bell.zoho.internal only resolves inside the network, use your own CA instead —
+# replace the site block's opening line with:
+#
+#   {$BELL_DOMAIN} {
+#       tls /etc/caddy/certs/tls.crt /etc/caddy/certs/tls.key
+#       ... the rest unchanged ...
+#   }
+#
+# and mount the certificate directory into the caddy service. Those are the same
+# two files LiveKit needs for TURN, so keep them in server/certs/ and both
+# services can read them.
+# ---------------------------------------------------------------------------

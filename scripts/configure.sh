@@ -34,8 +34,7 @@ cat > "$DIR/config.json" <<JSON
   "defaultClassName": "$CLASS_NAME",
   "emailDomain": "$EMAIL_DOMAIN",
   "searchEngines": [
-    { "id": "google", "label": "Google", "url": "https://www.google.com/search?q={q}" },
-    { "id": "ulaa", "label": "Ulaa", "url": "https://ulaa.com/search?q={q}" }
+    { "id": "google", "label": "Google", "url": "https://www.google.com/search?q={q}" }
   ],
   "workspaceBitrate": 3000000,
   "workspaceFps": 30

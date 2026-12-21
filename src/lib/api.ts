@@ -1,4 +1,4 @@
-import type { MeetingSession, Profile, RosterEntry } from '../types'
+import type { MeetingSession, Profile, RosterEntry, SessionMode } from '../types'
 
 async function post<T>(base: string, path: string, body: unknown): Promise<T> {
   let res: Response
@@ -9,7 +9,7 @@ async function post<T>(base: string, path: string, body: unknown): Promise<T> {
       body: JSON.stringify(body),
     })
   } catch {
-    throw new Error(`Could not reach the Bell server at ${base}. Is it running?`)
+    throw new Error(`Could not reach the Zpot server at ${base}. Is it running?`)
   }
   return unwrap<T>(res)
 }
@@ -24,7 +24,7 @@ async function unwrap<T>(res: Response): Promise<T> {
   if (!res.ok) {
     // The server writes messages meant to be read by a person; prefer them over
     // inventing our own from a status code.
-    throw new Error(payload?.error || `The Bell server returned ${res.status}.`)
+    throw new Error(payload?.error || `The Zpot server returned ${res.status}.`)
   }
   return payload as T
 }
@@ -32,14 +32,38 @@ async function unwrap<T>(res: Response): Promise<T> {
 /** Host: open a new meeting and get back its join code plus a host token. */
 export function createMeeting(
   base: string,
-  args: { className: string; hostKey: string; code: string; profile: Profile },
+  args: { className: string; hostKey: string; code?: string; roomKey?: string; profile: Profile; mode?: SessionMode },
 ): Promise<MeetingSession> {
   return post<MeetingSession>(base, '/meetings', {
     className: args.className,
+    // Zpot 3 servers ignore it; a 2.x server still checks it, so a key this
+    // machine remembers keeps working until the server is redeployed.
     hostKey: args.hostKey,
+    mode: args.mode ?? 'class',
+    // Optional: the host may choose the code they are going to read out. The
+    // server decides whether it is free, and generates one when it is omitted.
     code: args.code,
+    // Proof that this machine made the meeting room `code` names. Without it
+    // the server will not let anyone open a room as host. See roomOwnerKey.
+    roomKey: args.roomKey,
     name: args.profile.name,
     email: args.profile.email,
+  })
+}
+
+/**
+ * Make a meeting room: one code for every class from now on.
+ *
+ * Nothing is stored on the server — the code carries its own proof — so the
+ * lobby keeps the host's list of rooms on this machine. See handleCreateRoom.
+ */
+export function createRoom(
+  base: string,
+  args: { name: string; hostKey: string },
+): Promise<{ code: string; name: string; roomKey?: string }> {
+  return post<{ code: string; name: string; roomKey?: string }>(base, '/rooms', {
+    name: args.name,
+    hostKey: args.hostKey,
   })
 }
 
@@ -65,11 +89,13 @@ export async function lookupMeeting(
   base: string,
   code: string,
   signal?: AbortSignal,
-): Promise<{ code: string; className: string } | null> {
+): Promise<{ code: string; className: string; url?: string; meetingRoom?: boolean; mode?: SessionMode; live?: boolean; people?: number } | null> {
   try {
     const res = await fetch(`${base}/meetings/${encodeURIComponent(code)}`, { signal })
     if (!res.ok) return null
-    return (await res.json()) as { code: string; className: string }
+    // `url` is the media server, so the lobby can start warming the connection
+    // while the person is still reading the class name. See warmMediaServer.
+    return (await res.json()) as { code: string; className: string; url?: string; meetingRoom?: boolean; mode?: SessionMode; live?: boolean; people?: number }
   } catch {
     return null
   }
@@ -103,4 +129,53 @@ export async function fetchRoster(
 ): Promise<RosterEntry[]> {
   const data = await post<{ participants: RosterEntry[] }>(base, '/roster', args)
   return data.participants ?? []
+}
+
+/**
+ * Host: appoint or dismiss an admin.
+ *
+ * Only the host may call this, and the secret it takes is the per-class
+ * `hostSecret`, never the shared BELL_HOST_KEY. The admin's own power arrives
+ * as a separate secret the server sends to that one participant.
+ */
+export async function setAdmin(
+  base: string,
+  args: { room: string; hostSecret: string; identity: string; admin: boolean },
+): Promise<void> {
+  await post<{ ok: boolean }>(base, '/admin', args)
+}
+
+/**
+ * Mute or unmute somebody. `hostSecret` is either the host's per-class secret
+ * or an admin's granted secret — the server decides which it is holding.
+ */
+export async function setMuted(
+  base: string,
+  args: { room: string; hostSecret: string; identity: string; muted: boolean },
+): Promise<void> {
+  await post<{ ok: boolean }>(base, '/mute', args)
+}
+
+/** Remove somebody from the class, and deny their email a rejoin. */
+export async function removePerson(
+  base: string,
+  args: { room: string; hostSecret: string; identity: string },
+): Promise<{ ok: boolean; banned: boolean }> {
+  return post<{ ok: boolean; banned: boolean }>(base, '/remove', args)
+}
+
+/**
+ * Host: give one participant the floor, or take it back.
+ *
+ * Zpot runs classes as broadcasts — a joinee's token does not permit publishing
+ * at all — so "let them speak" has to be a change of permission on the SFU, not
+ * a message asking a client to unmute itself. A client cannot widen its own
+ * grant, which is the entire point: the ceiling holds because the server keeps
+ * it, not because every participant agrees to behave.
+ */
+export async function setSpeaking(
+  base: string,
+  args: { room: string; hostSecret: string; identity: string; canPublish: boolean },
+): Promise<void> {
+  await post<{ ok: boolean }>(base, '/speaking', args)
 }

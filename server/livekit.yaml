@@ -41,12 +41,29 @@ logging:
 # No Redis. A single SFU node does not need it — add it back (and a second
 # node) only when one server stops coping.
 
-# TURN is what makes this work from behind corporate firewalls and home
-# networks with symmetric NAT. Leave it off for a LAN test; turn it on with a
-# real hostname and certificate before anyone joins from outside the office.
-# turn:
-#   enabled: true
-#   domain: bell.zoho.internal
-#   tls_port: 5349
-#   udp_port: 3478
-#   external_tls: true
+# TURN — this is not optional once people join from anywhere but the office.
+#
+# WebRTC normally connects the two ends directly. Behind symmetric NAT — common
+# on corporate networks, hotel Wi-Fi and plenty of home routers — that
+# negotiation simply fails, and TURN is the relay that rescues it. Without this
+# block those people do not get a poor connection; they get no connection, and
+# the app sits on "connecting" with nothing to tell them.
+#
+# Expect it to matter for 10–20% of a ninety-person class.
+#
+# `domain` must match the certificate and the hostname clients resolve.
+# scripts/server-setup.sh writes it here so it cannot drift from the Caddyfile.
+turn:
+  enabled: true
+  domain: BELL_DOMAIN_PLACEHOLDER
+
+  # Plain UDP. Fast, and enough for most restrictive networks.
+  udp_port: 3478
+
+  # TURN over TLS, for the networks that only allow outbound TLS. LiveKit
+  # terminates this itself — a reverse proxy cannot, because TURN/TLS is raw
+  # TLS rather than HTTPS. Point these at the same certificate Caddy uses.
+  tls_port: 5349
+  cert_file: /etc/livekit/certs/tls.crt
+  key_file: /etc/livekit/certs/tls.key
+  external_tls: false

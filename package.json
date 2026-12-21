@@ -1,39 +1,59 @@
 {
   "name": "bell",
-  "productName": "Bell",
-  "version": "1.0.0",
-  "description": "Bell — meetings with the host's workspace at the center.",
+  "productName": "Zpot",
+  "version": "3.0.0",
+  "description": "Bell — meetings, classes and watch parties, with tasks, notes and a calendar.",
   "author": {
-    "name": "Zoho Corporation",
+    "name": "Anbarasan V",
     "email": "anbarasan.v@zohocorp.com"
   },
   "private": true,
   "main": "dist-electron/main.js",
   "bell": {
     "_comment": "Baked into every build. Set it with ./scripts/set-server.sh before npm run dist:mac, so the .dmg you hand out already knows where the server is.",
-    "livekitUrl": "ws://localhost:7880",
-    "tokenEndpoint": "http://localhost:8787",
+    "livekitUrl": "wss://bell-y0hz65g8.livekit.cloud",
+    "tokenEndpoint": "https://bell-50046116829.development.catalystappsail.in",
     "defaultClassName": "Booking reading class",
-    "emailDomain": ""
+    "emailDomain": "",
+    "recordingsDir": "",
+    "captionsLang": "auto",
+    "workspaceBitrate": 6000000,
+    "workspaceFps": 15,
+    "hostKey": ""
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
     "build:electron": "tsc -p tsconfig.electron.json",
     "build:renderer": "vite build",
     "build:web": "vite build --mode web",
+    "build:catalyst": "vite build --mode catalyst && node scripts/stage-catalyst.mjs",
     "build": "npm run build:electron && npm run build:renderer",
     "dev": "npm run build:electron && concurrently -k -n VITE,ELECTRON -c cyan,yellow \"vite\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
     "start": "npm run build && electron .",
-    "dist:mac": "npm run build && electron-builder --mac --arm64",
-    "dist:mac:universal": "npm run build && electron-builder --mac --universal",
+    "dist:mac": "npm run models && npm run build && electron-builder --mac --arm64 && node scripts/prune-release.mjs",
+    "dist:win": "npm run models && npm run build && electron-builder --win && node scripts/prune-release.mjs",
+    "dist:mac:universal": "npm run models && npm run build && electron-builder --mac --universal && node scripts/prune-release.mjs",
+    "release": "npm run models && ./scripts/release.sh",
     "server": "node server/index.js",
     "server:up": "docker compose -f server/docker-compose.yml up -d",
-    "server:down": "docker compose -f server/docker-compose.yml down"
+    "server:down": "docker compose -f server/docker-compose.yml down",
+    "serve:web": "node scripts/serve-web.mjs",
+    "web": "npm run build:web && node scripts/serve-web.mjs",
+    "deploy:catalyst": "npm run build:catalyst && node scripts/deploy-catalyst.mjs",
+    "models": "node scripts/fetch-models.mjs",
+    "app:local": "npm run models && npm run build && electron-builder --mac --arm64 --dir -c.mac.identity=null && bash scripts/sign-local.sh"
   },
   "dependencies": {
-    "livekit-client": "^2.5.9"
+    "@huggingface/transformers": "^3.8.1",
+    "@livekit/track-processors": "0.5.8",
+    "@mediapipe/tasks-vision": "^0.10.14",
+    "electron-updater": "^6.8.9",
+    "livekit-client": "^2.5.9",
+    "onnxruntime-node": "^1.21.0"
   },
   "devDependencies": {
+    "@electron/fuses": "^1.8.0",
+    "@types/dom-mediacapture-transform": "^0.1.12",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",

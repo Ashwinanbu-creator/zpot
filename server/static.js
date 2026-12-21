@@ -1,9 +1,25 @@
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../dist-web')
+/**
+ * Where the built website is.
+ *
+ * Two candidates, because one file serves two layouts. In the repo the build
+ * lands in `bell/dist-web`, one level up from `server/`. In the Catalyst
+ * AppSail bundle the client is copied in beside this file, because only what
+ * sits under the app directory is uploaded — a `../` path would point outside
+ * the bundle at something that was never shipped.
+ *
+ * Resolved once at startup, not per request: the directory does not move while
+ * the process runs, and a missing one should fail the same way every time
+ * rather than depending on which URL was asked for first.
+ */
+const here = dirname(fileURLToPath(import.meta.url))
+const root =
+  [resolve(here, 'dist-web'), resolve(here, '../dist-web')].find(existsSync) ??
+  resolve(here, '../dist-web')
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
