@@ -1828,19 +1828,19 @@ html[data-theme='dark'] .s-sidebar .s-nav-item.on { background: #2a2b30; }
 .s-tile-ico {
   position: relative;
   width: 68px; height: 68px; border-radius: 20px; display: grid; place-items: center;
-  background: var(--tile-bg); color: var(--tile-ink);
-  transition: transform .18s ease, filter .15s;
+  background: var(--s-accent); color: #fff;
+  box-shadow: 0 8px 20px rgba(11, 92, 255, .25);
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), filter .15s, box-shadow .15s;
 }
-.s-tile.meeting  { --tile-bg: #92c2ff; --tile-ink: #103976; }
-.s-tile.class    { --tile-bg: #79e1cd; --tile-ink: #064d49; }
-.s-tile.watch    { --tile-bg: #ff9c92; --tile-ink: #751f31; }
-.s-tile.join     { --tile-bg: #bda7ff; --tile-ink: #44237d; }
-.s-tile.schedule { --tile-bg: #ffce77; --tile-ink: #663909; }
-.s-tile.words    { --tile-bg: #c4e882; --tile-ink: #304e12; }
-.s-tile-ico svg { width: 33px; height: 33px; }
+.s-tile.orange .s-tile-ico { background: #f26a1b; box-shadow: 0 8px 20px rgba(242, 106, 27, .28); }
+.s-tile-ico .ico { width: 30px; height: 30px; stroke-width: 2; }
 .s-tile:hover .s-tile-ico { transform: translateY(-3px); filter: brightness(1.08); }
 .s-tile:hover { color: var(--s-text); }
 .s-tile:disabled { opacity: .5; }
+.s-tile-cal em {
+  position: absolute; left: 0; right: 0; top: 30px; text-align: center;
+  font-style: normal; font-size: 11px; font-weight: 800; line-height: 1;
+}
 
 /* ---- Room card in the new palette ---- */
 .s-roomhero { background: linear-gradient(120deg, #0b5cff 0%, #2a4fd8 55%, #4338ca 100%); }
@@ -1972,11 +1972,18 @@ html[data-theme='dark'] .s-sidebar .s-nav-item.on { background: #2a2b30; }
 .shell:not(.is-panel) { --s-sidebar-w: 88px; grid-template-columns: 88px minmax(0, 1fr); }
 /* Content centred inside the panel. */
 .shell:not(.is-panel) .s-main > .s-page { margin-left: auto; margin-right: auto; }
+/* Schedule tile: the date sits below the calendar's header line. */
+.s-tile-cal em { top: 34px; font-size: 10.5px; letter-spacing: -.01em; }
 /* Panel title sits just right of the window buttons, and at the edge in full screen. */
 .s-panel-bar { padding-left: 14px; gap: 8px; }
 .s-panel-bar .traffic-gap { width: 70px; }
 html.fullscreen .s-panel-bar { padding-left: 24px; }
 
+/* Home tiles: one colour per action. */
+.s-tile.green .s-tile-ico  { background: #16a34a; box-shadow: 0 8px 20px rgba(22, 163, 74, .28); }
+.s-tile.violet .s-tile-ico { background: #7c3aed; box-shadow: 0 8px 20px rgba(124, 58, 237, .3); }
+.s-tile.blue .s-tile-ico   { background: #2563eb; box-shadow: 0 8px 20px rgba(37, 99, 235, .3); }
+.s-tile.pink .s-tile-ico   { background: #e11d5c; box-shadow: 0 8px 20px rgba(225, 29, 92, .28); }
 
 /* "Create new room" is not the Join blue: a white pill in dark mode, a near-black one in light mode. */
 .s-join-pill { background: #fff; color: #111318; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
@@ -2074,6 +2081,11 @@ html[data-theme='light'] .s-live-tag { color: #15803d; }
 .s-bg-tile.add { outline-style: dashed; outline-width: 1.5px; outline-color: var(--s-line-strong); }
 
 /* Softer glow: tiles and the room card. */
+.s-tile.orange .s-tile-ico { box-shadow: 0 3px 8px rgba(242, 106, 27, .16); }
+.s-tile.green .s-tile-ico  { box-shadow: 0 3px 8px rgba(22, 163, 74, .16); }
+.s-tile.violet .s-tile-ico { box-shadow: 0 3px 8px rgba(124, 58, 237, .16); }
+.s-tile.blue .s-tile-ico   { box-shadow: 0 3px 8px rgba(37, 99, 235, .16); }
+.s-tile.pink .s-tile-ico   { box-shadow: 0 3px 8px rgba(225, 29, 92, .16); }
 .shell .s-roomhero { box-shadow: 0 8px 22px rgba(70, 60, 200, .14); }
 
 /* ---- Profile window ---- */
@@ -2133,6 +2145,10 @@ html[data-theme='light'] .s-live-tag { color: #15803d; }
 }
 .s-stock-add:hover .s-stock-plus { border-color: var(--s-accent); color: var(--s-accent-text); background: var(--s-accent-soft); }
 .s-stock-add small { font-size: 10.5px; line-height: 1.25; text-align: center; }
+.s-tile.amber .s-tile-ico { background: #d97706; box-shadow: 0 3px 8px rgba(217, 119, 6, .16); }
+.s-tile-game { display: grid !important; grid-template-columns: 1fr 1fr; gap: 2px; padding: 15px; }
+.s-tile-game b { display: grid; place-items: center; font: 800 13px/1 ui-sans-serif, system-ui; background: rgba(255, 255, 255, .22); border-radius: 4px; }
+.s-tile-game b:nth-child(1), .s-tile-game b:nth-child(4) { background: #fff; color: #b45309; }
 .s-acc { border-top: 1px solid var(--s-line); padding: 12px 20px 16px; display: grid; gap: 8px; }
 .s-acc-row { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; background: var(--s-sunken); }
 .s-acc-pic { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; flex: 0 0 auto; display: grid; place-items: center; background: var(--s-accent); color: #fff; font: 700 13px/1 ui-sans-serif, system-ui; }
