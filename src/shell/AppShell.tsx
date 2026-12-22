@@ -288,8 +288,13 @@ export function AppShell(props: Props) {
           <div className="s-head"><h1>{PANEL_TITLE[workspacePage]}</h1></div>
           <section className="s-card">
             <div className="s-empty">
-              <strong>Sign in to see your {PANEL_TITLE[workspacePage].toLowerCase()}.</strong>
-              <button className="s-btn primary" onClick={props.onSignIn}>Sign in</button>
+              <strong>Sign up or sign in to see your {PANEL_TITLE[workspacePage].toLowerCase()}.</strong>
+              <div className="s-row">
+                <button className="s-btn primary" onClick={() => props.onRequireProfile('', () => undefined)}>
+                  Sign up
+                </button>
+                <button className="s-btn" onClick={props.onSignIn}>Sign in</button>
+              </div>
             </div>
           </section>
         </div>
