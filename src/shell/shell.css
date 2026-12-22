@@ -893,6 +893,16 @@ html[data-platform='mac'] .s-sidebar {
 }
 
 /* ---------------- sign-up ---------------- */
+.s-modal.s-signup {
+  border-radius: 24px;
+  border-color: color-mix(in srgb, var(--s-line) 75%, var(--s-accent));
+  background:
+    radial-gradient(ellipse at 35% 0%, color-mix(in srgb, var(--s-accent) 12%, transparent), transparent 65%),
+    var(--s-surface);
+  box-shadow:
+    var(--s-shadow-lg),
+    0 0 64px color-mix(in srgb, var(--s-accent) 32%, transparent);
+}
 .s-signup-btn {
   flex: 1;
 }

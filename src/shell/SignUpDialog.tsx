@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Logo } from '../components/Logo'
+import { ArrowRightIcon } from '../components/Icons'
 import { accountError, registerAccount, resetAccountPassword, signIntoAccount } from '../lib/auth'
 import type { Profile } from '../types'
 
@@ -119,7 +120,8 @@ export function SignUpDialog({
         </div>
         <div className="s-row">
           <button type="button" className="s-btn ghost sm" onClick={() => changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')} disabled={busy}>
-            {mode === 'sign-in' ? 'Create an account' : 'Back to sign in'}
+            {mode === 'sign-in' ? 'Create an account' : mode === 'sign-up' ? 'Already have an account?' : 'Back to sign in'}
+            {mode === 'sign-up' && <ArrowRightIcon className="ico" />}
           </button>
           {mode === 'sign-in' && (
             <button type="button" className="s-btn ghost sm" onClick={() => changeMode('reset')} disabled={busy}>Forgot password?</button>
