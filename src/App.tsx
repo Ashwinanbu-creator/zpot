@@ -48,6 +48,8 @@ export default function App() {
   const [folderSkipped, setFolderSkipped] = useState(false)
 
   const room = useBellRoom(config)
+  const leaveSession = useRef(room.leave)
+  leaveSession.current = room.leave
 
   /**
    * Zpot 3: nobody has to sign up to open the app. Starting or joining a
@@ -69,10 +71,22 @@ export default function App() {
   const applyAccount = useCallback((account: { id: string; profile: Profile } | null) => {
     const id = account?.id ?? null
     if (activeAccount.current && activeAccount.current !== id) {
+      leaveSession.current()
       setWorkspaceEpoch((epoch) => epoch + 1)
     }
     activeAccount.current = id
-    setWorkspaceAccount(id, !!account && legacyEmail.current === account.profile.email)
+    let ownsLegacyWorkspace = false
+    if (account && legacyEmail.current === account.profile.email) {
+      try {
+        const key = 'zpot.legacyWorkspaceOwner'
+        const owner = localStorage.getItem(key)
+        if (!owner) localStorage.setItem(key, account.id)
+        ownsLegacyWorkspace = !owner || owner === account.id
+      } catch {
+        // Do not assign old data if the permanent owner cannot be recorded.
+      }
+    }
+    setWorkspaceAccount(id, ownsLegacyWorkspace)
     profileRef.current = account?.profile ?? null
     setProfile(profileRef.current)
     setAccountId(id)

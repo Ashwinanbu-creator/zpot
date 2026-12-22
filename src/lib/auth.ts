@@ -29,9 +29,44 @@ function profileOf(user: User): Profile {
 }
 
 export function observeAccount(callback: (account: { id: string; profile: Profile } | null) => void) {
-  return onAuthStateChanged(auth, (user) => {
+  let checking = false
+  let stopped = false
+  const checkSession = async () => {
+    const user = auth.currentUser
+    if (stopped || checking || !user?.emailVerified) return
+    checking = true
+    try {
+      await reload(user)
+    } catch (error) {
+      const code = (error as { code?: string }).code
+      if (auth.currentUser === user && ['auth/user-not-found', 'auth/user-disabled', 'auth/user-token-expired', 'auth/invalid-user-token'].includes(code ?? '')) {
+        await signOut(auth)
+      }
+    } finally {
+      checking = false
+    }
+  }
+  const check = () => { void checkSession().catch(() => undefined) }
+  const stop = onAuthStateChanged(auth, (user) => {
     callback(user?.emailVerified && user.email ? { id: user.uid, profile: profileOf(user) } : null)
+    check()
   })
+  const timer = window.setInterval(check, 60_000)
+  window.addEventListener('focus', check)
+  window.addEventListener('online', check)
+  return () => {
+    stopped = true
+    stop()
+    window.clearInterval(timer)
+    window.removeEventListener('focus', check)
+    window.removeEventListener('online', check)
+  }
+}
+
+export async function accountToken() {
+  const user = auth.currentUser
+  if (!user?.emailVerified) throw new Error('Sign in to continue.')
+  return user.getIdToken()
 }
 
 export async function registerAccount(name: string, email: string, password: string) {

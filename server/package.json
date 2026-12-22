@@ -8,6 +8,7 @@
     "start": "node index.js"
   },
   "dependencies": {
+    "firebase-admin": "^14.7.0",
     "livekit-server-sdk": "^2.9.2"
   },
   "engines": {

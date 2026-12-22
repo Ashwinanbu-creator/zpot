@@ -39,6 +39,7 @@ import {
 } from 'livekit-server-sdk'
 
 import { serveWebsite } from './static.js'
+import { createAdminHandler } from './admin.js'
 import { codeOfRoom, createStore } from './store.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 
@@ -419,7 +420,7 @@ function send(res, status, body) {
     'content-type': 'application/json',
     'content-length': Buffer.byteLength(payload),
     'access-control-allow-origin': ALLOWED_ORIGIN,
-    'access-control-allow-headers': 'content-type',
+    'access-control-allow-headers': 'content-type, authorization',
     'access-control-allow-methods': 'POST, GET, OPTIONS',
     'x-content-type-options': 'nosniff',
     'cache-control': 'no-store',
@@ -495,6 +496,7 @@ const TRUST_PROXY = process.env.BELL_TRUST_PROXY === '1'
 const buckets = new Map() // ip -> { tokens, updatedAt }
 
 const LIMITS = {
+  admin: { burst: 12, perMinute: 60 },
   // Looking up a code is the enumeration surface: keep it tight.
   lookup: { perMinute: 20, burst: 10 },
   // Joining is a real action a person does a few times an hour.
@@ -1312,6 +1314,7 @@ async function finishEnd(meeting, res) {
  * Server
  * ------------------------------------------------------------------ */
 
+const handleAdmin = createAdminHandler({ send, readBody, allow })
 const server = http.createServer((req, res) => requestScope.run({}, async () => {
   try {
     await handleRequest(req, res)
@@ -1327,6 +1330,7 @@ async function handleRequest(req, res) {
 
 
   const url = req.url || '/'
+  if (url.startsWith('/admin/')) return handleAdmin(req, res, new URL(url, 'http://localhost'))
 
   if (req.method === 'GET' && url.startsWith('/health')) {
     return send(res, 200, {

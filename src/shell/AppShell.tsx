@@ -27,6 +27,7 @@ import {
   PlayIcon,
   PlusIcon,
   SettingsIcon,
+  ShieldIcon,
   HeadphonesIcon,
   AccessibilityIcon,
   ChartIcon,
@@ -60,6 +61,7 @@ import { clockFormat, useSettings } from '../lib/settings'
 import { placeOfZone, systemZone } from '../lib/timeZones'
 import { useAllEvents } from '../lib/googleCalendar'
 import { RecordingsPage } from './RecordingsPage'
+import { AdminPage, adminRequest } from './AdminPage'
 import { createRoom, lookupMeeting } from '../lib/api'
 import { isBrowser, recallHostKey } from '../lib/platform'
 import { warmMediaServer } from '../lib/warmMediaServer'
@@ -95,7 +97,7 @@ import {
   VideoSettings,
 } from '../apps/SettingsSections'
 
-export type ShellPage = 'home' | 'calendar' | 'tasks' | 'notes' | 'meeting' | 'class' | 'watch' | 'join' | 'recordings' | 'settings' | 'profile'
+export type ShellPage = 'home' | 'calendar' | 'tasks' | 'notes' | 'meeting' | 'class' | 'watch' | 'join' | 'recordings' | 'settings' | 'profile' | 'admin'
 
 type WorkspacePage = 'calendar' | 'tasks' | 'notes' | 'recordings'
 type PanelPage = WorkspacePage | 'settings' | 'profile'
@@ -269,12 +271,24 @@ export function AppShell(props: Props) {
   const startEventRef = useRef(startEvent)
   startEventRef.current = startEvent
   const signedIn = !!profile
+  const endpoint = props.config?.tokenEndpoint
+  const [adminAllowed, setAdminAllowed] = useState(false)
+  useEffect(() => {
+    setAdminAllowed(false)
+    if (!signedIn || !endpoint || panel) return
+    const controller = new AbortController()
+    void adminRequest<{ allowed: boolean }>(endpoint, 'access', { signal: controller.signal })
+      .then(({ allowed }) => {
+        if (!controller.signal.aborted) setAdminAllowed(allowed)
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [signedIn, endpoint, panel, profile?.email])
   useEffect(() => (panel || !signedIn ? undefined : startReminders((e) => startEventRef.current(e))), [panel, signedIn])
 
   // Existing rooms: tell me when their host starts a meeting.
   const joinRef = useRef(props.onJoin)
   joinRef.current = props.onJoin
-  const endpoint = props.config?.tokenEndpoint
   useEffect(
     () =>
       panel || !signedIn || !endpoint
@@ -347,6 +361,7 @@ export function AppShell(props: Props) {
           {nav('notes', 'Notes', NotesIcon)}
           <div className="s-nav-group">Library</div>
           {nav('recordings', 'Recordings', FolderIcon)}
+          {adminAllowed && nav('admin', 'Admin', ShieldIcon)}
         </nav>
         <div className="s-side-foot">
           <button className={`s-nav-item${page === 'settings' ? ' on' : ''}`} onClick={() => openSettings('general')} title="Settings">
@@ -467,6 +482,7 @@ export function AppShell(props: Props) {
         )}
         {page === 'settings' && <SettingsPage {...props} onSignOut={onSignOut} section={settingsSection} />}
         {page === 'profile' && <ProfilePage profile={props.profile} onSaved={props.onProfileSaved} onSignOut={onSignOut} onRequireProfile={props.onRequireProfile} />}
+        {page === 'admin' && adminAllowed && endpoint && <AdminPage endpoint={endpoint} />}
       </main>
       <Assistant name={profile ? firstName(profile) : 'there'} />
 
