@@ -1314,7 +1314,7 @@ async function finishEnd(meeting, res) {
  * Server
  * ------------------------------------------------------------------ */
 
-const handleAdmin = createAdminHandler({ send, readBody, allow })
+const handleAccountAdmin = createAdminHandler({ send, readBody, allow })
 const server = http.createServer((req, res) => requestScope.run({}, async () => {
   try {
     await handleRequest(req, res)
@@ -1330,7 +1330,7 @@ async function handleRequest(req, res) {
 
 
   const url = req.url || '/'
-  if (url.startsWith('/admin/')) return handleAdmin(req, res, new URL(url, 'http://localhost'))
+  if (url.startsWith('/admin/')) return handleAccountAdmin(req, res, new URL(url, 'http://localhost'))
 
   if (req.method === 'GET' && url.startsWith('/health')) {
     return send(res, 200, {
