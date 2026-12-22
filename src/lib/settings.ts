@@ -93,7 +93,7 @@ export function chime(kind: 'join' | 'chat' | 'test' = 'join') {
 /* ---------------- session history (Statistics) ---------------- */
 
 export type SessionLog = { mode: string; role: 'host' | 'guest'; start: number; end: number; name: string }
-export const historyStore = persisted<SessionLog[]>('bell3.history', [], (v): v is SessionLog[] => Array.isArray(v))
+export const historyStore = persisted<SessionLog[]>('bell3.history', [], (v): v is SessionLog[] => Array.isArray(v), true)
 
 export function logSession(entry: SessionLog) {
   if (entry.end - entry.start < 30_000) return // a mis-click, not a session

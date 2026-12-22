@@ -85,22 +85,51 @@ export type Store<T> = {
   subscribe(fn: () => void): () => void
 }
 
-export function persisted<T>(key: string, fallback: T, validate: (v: unknown) => v is T): Store<T> {
+let accountScope: { id: string; legacyOwner: boolean } | null = null
+const scopedStores = new Set<() => void>()
+
+export function setWorkspaceAccount(id: string | null, legacyOwner = false) {
+  if ((accountScope?.id ?? null) === id) return
+  accountScope = id ? { id, legacyOwner } : null
+  scopedStores.forEach((refresh) => refresh())
+}
+
+export function getWorkspaceAccount() {
+  return accountScope?.id ?? null
+}
+
+export function persisted<T>(key: string, fallback: T, validate: (v: unknown) => v is T, scoped = false): Store<T> {
+  const activeKey = () => scoped ? (accountScope && `zpot.account.${accountScope.id}.${key}`) : key
   let value: T = fallback
-  try {
-    const raw = localStorage.getItem(key)
-    if (raw != null) {
-      const parsed = JSON.parse(raw)
-      if (validate(parsed)) value = parsed
-    }
-  } catch {
-    /* corrupt or unavailable storage: start empty */
-  }
   const listeners = new Set<() => void>()
+  function refresh() {
+    value = fallback
+    const storageKey = activeKey()
+    try {
+      if (storageKey) {
+        let raw = localStorage.getItem(storageKey)
+        if (scoped && raw === null && accountScope?.legacyOwner) {
+          raw = localStorage.getItem(key)
+          if (raw === null && key === 'bell3.rooms') raw = JSON.stringify(migrateRooms())
+          // Record even an empty migration so later sign-ins never restore old data.
+          localStorage.setItem(storageKey, raw ?? JSON.stringify(fallback))
+        }
+        if (raw !== null) {
+          const parsed = JSON.parse(raw)
+          if (validate(parsed)) value = parsed
+        }
+      }
+    } catch {
+      // Keep the in-memory fallback when storage is unavailable.
+    }
+    listeners.forEach((fn) => fn())
+  }
+  refresh()
+  if (scoped) scopedStores.add(refresh)
   // Another Zpot window (or tab) changed this key: follow it.
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', (e) => {
-      if (e.key !== key) return
+      if (e.key !== activeKey()) return
       try {
         const parsed = e.newValue == null ? fallback : JSON.parse(e.newValue)
         if (e.newValue == null || validate(parsed)) {
@@ -117,7 +146,8 @@ export function persisted<T>(key: string, fallback: T, validate: (v: unknown) =>
     set(next) {
       value = typeof next === 'function' ? (next as (p: T) => T)(value) : next
       try {
-        localStorage.setItem(key, JSON.stringify(value))
+        const storageKey = activeKey()
+        if (storageKey) localStorage.setItem(storageKey, JSON.stringify(value))
       } catch {
         /* storage off: keep it for this session */
       }
@@ -132,9 +162,9 @@ export function persisted<T>(key: string, fallback: T, validate: (v: unknown) =>
 
 const isArray = (v: unknown): v is any[] => Array.isArray(v)
 
-export const tasksStore = persisted<Task[]>('bell3.tasks', [], isArray)
-export const notesStore = persisted<Note[]>('bell3.notes', [], isArray)
-export const eventsStore = persisted<CalendarEvent[]>('bell3.events', [], isArray)
+export const tasksStore = persisted<Task[]>('bell3.tasks', [], isArray, true)
+export const notesStore = persisted<Note[]>('bell3.notes', [], isArray, true)
+export const eventsStore = persisted<CalendarEvent[]>('bell3.events', [], isArray, true)
 export const themeStore = persisted<ThemeChoice>(
   'bell3.theme',
   'system',
@@ -145,7 +175,7 @@ export const themeStore = persisted<ThemeChoice>(
  * Rooms. Migrates the 2.x lobby's list (bell.meetingRooms, class rooms only)
  * the first time, so nobody loses a code they have already handed out.
  */
-export const roomsStore = persisted<SavedRoom[]>('bell3.rooms', migrateRooms(), isArray)
+export const roomsStore = persisted<SavedRoom[]>('bell3.rooms', [], isArray, true)
 
 function migrateRooms(): SavedRoom[] {
   try {

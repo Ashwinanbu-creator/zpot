@@ -5,6 +5,7 @@ export const avatarStore = persisted<string | null>(
   'bell3.avatar',
   null,
   (v): v is string | null => v === null || (typeof v === 'string' && v.startsWith('data:image/')),
+  true,
 )
 
 export const useAvatar = () => useStore(avatarStore)

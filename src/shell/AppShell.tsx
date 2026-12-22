@@ -36,6 +36,7 @@ import {
   MonitorIcon,
   MaximizeIcon,
   MinimizeIcon,
+  MinusIcon,
   SearchIcon,
   SunIcon,
   TasksIcon,
@@ -119,6 +120,7 @@ type Props = {
   profile: Profile | null
   /** Ask for sign-up first if needed, then run `then`. */
   onRequireProfile: (reason: string, then: (p: Profile) => void) => void
+  onSignIn: () => void
   connecting: boolean
   error: string | null
   notice?: string | null
@@ -150,13 +152,14 @@ export function AppShell(props: Props) {
   const { profile, onSignOut, error, notice } = props
   const panel = props.panel
   const [page, setPageRaw] = useState<ShellPage>(() => panel ?? (readLinkCode() ? 'join' : 'home'))
-  const [minimized, setMinimized] = useState(false)
+  const [workspaceView, setWorkspaceView] = useState<'dashboard' | 'floating' | 'collapsed'>('dashboard')
   const dashboard = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     if (dashboard.current) dashboard.current.scrollTop = 0
-  }, [page, minimized])
+  }, [page, workspaceView])
   const workspace = isWorkspacePage(page) ? page : null
-  const floating = !!workspace && minimized
+  const floating = !!workspace && workspaceView !== 'dashboard'
+  const collapsed = workspaceView === 'collapsed'
   const usePanels = !isBrowser && !!window.bell.openPanel
   // Where you came from, so every page has a way back.
   const history = useRef<ShellPage[]>([])
@@ -166,7 +169,7 @@ export function AppShell(props: Props) {
       return
     }
     if (panel) return
-    setMinimized(false)
+    setWorkspaceView('dashboard')
     if (next === page) return
     history.current.push(page)
     if (history.current.length > 30) history.current.shift()
@@ -183,9 +186,17 @@ export function AppShell(props: Props) {
     setPage('settings')
   }
   const goBack = () => {
-    setMinimized(false)
+    setWorkspaceView('dashboard')
     const prev = history.current.pop()
     setPageRaw(prev && prev !== page ? prev : 'home')
+  }
+  const detachWorkspace = (workspacePage: WorkspacePage) => {
+    if (usePanels) {
+      window.bell.openPanel?.(workspacePage)
+      setPage('home')
+    } else {
+      setWorkspaceView('floating')
+    }
   }
   useEffect(() => {
     // Esc / Cmd+[ / mouse back button take you back too.
@@ -194,7 +205,7 @@ export function AppShell(props: Props) {
       if (panel || page === 'home' || document.querySelector('[role="dialog"]:not(.s-workspace-window)')) return
       if ((e.key === 'Escape' && !typing) || ((e.metaKey || e.altKey) && (e.key === '[' || e.key === 'ArrowLeft'))) {
         e.preventDefault()
-        if (e.key === 'Escape' && floating) setMinimized(false)
+        if (e.key === 'Escape' && floating) setWorkspaceView('dashboard')
         else goBack()
       }
     }
@@ -247,7 +258,8 @@ export function AppShell(props: Props) {
   }
   const startEventRef = useRef(startEvent)
   startEventRef.current = startEvent
-  useEffect(() => (panel ? undefined : startReminders((e) => startEventRef.current(e))), [panel])
+  const signedIn = !!profile
+  useEffect(() => (panel || !signedIn ? undefined : startReminders((e) => startEventRef.current(e))), [panel, signedIn])
 
   // Existing rooms: tell me when their host starts a meeting.
   const joinRef = useRef(props.onJoin)
@@ -255,10 +267,10 @@ export function AppShell(props: Props) {
   const endpoint = props.config?.tokenEndpoint
   useEffect(
     () =>
-      panel || !endpoint
+      panel || !signedIn || !endpoint
         ? undefined
         : startRoomWatch(endpoint, (t, b, click) => systemNotify(t, b, click), (code) => joinRef.current({ kind: 'joinee', code })),
-    [panel, endpoint],
+    [panel, endpoint, signedIn],
   )
   function onInboxAction(a: InboxAction) {
     if (a.type === 'join') props.onJoin({ kind: 'joinee', code: a.code })
@@ -269,6 +281,26 @@ export function AppShell(props: Props) {
     } else setPage(a.page)
   }
 
+  function workspaceContent(workspacePage: WorkspacePage) {
+    if (!profile) {
+      return (
+        <div className="s-page">
+          <div className="s-head"><h1>{PANEL_TITLE[workspacePage]}</h1></div>
+          <section className="s-card">
+            <div className="s-empty">
+              <strong>Sign in to see your {PANEL_TITLE[workspacePage].toLowerCase()}.</strong>
+              <button className="s-btn primary" onClick={props.onSignIn}>Sign in</button>
+            </div>
+          </section>
+        </div>
+      )
+    }
+    if (workspacePage === 'calendar') return <CalendarPage onStart={startEvent} onOpenSettings={() => openSettings('calendar')} />
+    if (workspacePage === 'tasks') return <TasksPage />
+    if (workspacePage === 'notes') return <NotesPage />
+    return <RecordingsPage folder={props.recordingsFolder} onChangeFolder={props.onChangeRecordingsFolder} />
+  }
+
   if (panel) {
     return (
       <div className="shell is-panel">
@@ -277,10 +309,7 @@ export function AppShell(props: Props) {
             <div className="traffic-gap" />
             <strong className="s-panel-title">{PANEL_TITLE[panel]}</strong>
           </header>
-          {panel === 'calendar' && <CalendarPage onStart={startEvent} onOpenSettings={() => setPage('settings')} />}
-          {panel === 'tasks' && <TasksPage />}
-          {panel === 'notes' && <NotesPage />}
-          {panel === 'recordings' && <RecordingsPage folder={props.recordingsFolder} onChangeFolder={props.onChangeRecordingsFolder} />}
+          {isWorkspacePage(panel) && workspaceContent(panel)}
           {panel === 'settings' && <SettingsPage {...props} onSignOut={onSignOut} />}
           {panel === 'profile' && <ProfilePage profile={props.profile} onSaved={props.onProfileSaved} onSignOut={onSignOut} onRequireProfile={props.onRequireProfile} />}
         </main>
@@ -322,12 +351,15 @@ export function AppShell(props: Props) {
               </span>
             </button>
           ) : (
-            <button
-              className="s-btn primary s-signup-btn"
-              onClick={() => props.onRequireProfile('Sign up once to start meetings, classes and watch parties.', () => undefined)}
-            >
-              Sign up
-            </button>
+            <>
+              <button
+                className="s-btn primary s-signup-btn"
+                onClick={() => props.onRequireProfile('Create an account to get started.', () => undefined)}
+              >
+                Sign up
+              </button>
+              <button className="s-btn ghost s-signup-btn" onClick={props.onSignIn}>Sign in</button>
+            </>
           )}
         </div>
       </aside>
@@ -384,24 +416,45 @@ export function AppShell(props: Props) {
         {page === 'join' && <JoinPage {...props} />}
         {workspace && (
           <section
-            className={`s-workspace-window${floating ? ' is-floating' : ''}`}
-            role={floating ? 'dialog' : undefined}
+            className={`s-workspace-window${floating ? ' is-floating' : ''}${collapsed ? ' is-collapsed' : ''}`}
+            role={floating && !collapsed ? 'dialog' : undefined}
             aria-label={PANEL_TITLE[workspace]}
           >
             <div className="s-backbar s-workspace-bar">
-              <button className="s-back" onClick={goBack} title="Back (Esc)">
-                <ArrowLeftIcon className="ico" />
-                Back
-              </button>
-              <button className="s-btn ghost sm" onClick={() => setMinimized(!floating)}>
-                {floating ? <MaximizeIcon className="ico" /> : <MinimizeIcon className="ico" />}
-                {floating ? 'Restore to dashboard' : 'Minimize window'}
-              </button>
+              {floating ? (
+                <>
+                  <strong className="s-workspace-title">{PANEL_TITLE[workspace]}</strong>
+                  <div className="s-workspace-controls">
+                    <button className="s-icon-btn" onClick={() => setPage('home')} title="Close window" aria-label="Close window">
+                      <CloseIcon className="ico" />
+                    </button>
+                    <button
+                      className="s-icon-btn"
+                      onClick={() => setWorkspaceView(collapsed ? 'floating' : 'collapsed')}
+                      title={collapsed ? 'Restore floating window' : 'Minimize window'}
+                      aria-label={collapsed ? 'Restore floating window' : 'Minimize window'}
+                    >
+                      {collapsed ? <PlusIcon className="ico" /> : <MinusIcon className="ico" />}
+                    </button>
+                    <button className="s-icon-btn" onClick={() => setWorkspaceView('dashboard')} title="Maximize window" aria-label="Maximize window">
+                      <MaximizeIcon className="ico" />
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <button className="s-back" onClick={goBack} title="Back (Esc)">
+                    <ArrowLeftIcon className="ico" />
+                    Back
+                  </button>
+                  <button className="s-btn ghost sm" onClick={() => detachWorkspace(workspace)}>
+                    <MinimizeIcon className="ico" />
+                    Minimize window
+                  </button>
+                </>
+              )}
             </div>
-            {workspace === 'calendar' && <CalendarPage onStart={startEvent} onOpenSettings={() => openSettings('calendar')} />}
-            {workspace === 'tasks' && <TasksPage />}
-            {workspace === 'notes' && <NotesPage />}
-            {workspace === 'recordings' && <RecordingsPage folder={props.recordingsFolder} onChangeFolder={props.onChangeRecordingsFolder} />}
+            {workspaceContent(workspace)}
           </section>
         )}
         {page === 'settings' && <SettingsPage {...props} onSignOut={onSignOut} section={settingsSection} />}
@@ -1097,6 +1150,7 @@ function SettingsPage({
   recordingsFolder,
   onChangeRecordingsFolder,
   onRequireProfile,
+  onSignIn,
   onProfileSaved,
   section: forced,
 }: Props & { section?: SettingsSection }) {
@@ -1188,7 +1242,7 @@ function SettingsPage({
         {section === 'shortcuts' && <ShortcutSettings />}
         {section === 'statistics' && <StatisticsSettings />}
 
-        {section === 'calendar' && <GoogleCalendarCard />}
+        {section === 'calendar' && (profile ? <GoogleCalendarCard /> : <button className="s-btn" onClick={onSignIn}>Sign in to connect a calendar</button>)}
 
         {section === 'recording' && (
           <section className="s-card">
@@ -1252,12 +1306,12 @@ function SettingsPage({
                   <strong>{profile.name}</strong>
                   <p className="s-hint">{profile.email}</p>
                   <button className="s-link" onClick={() => setEditing(true)}>
-                    Change photo, name or email
+                    Change photo or name
                   </button>
                 </div>
               </div>
             ) : (
-              <p className="s-hint">You have not signed up yet. You can plan, take notes and browse freely; sign up when you start or join a session.</p>
+              <button className="s-btn ghost sm" onClick={onSignIn}>Sign in</button>
             )}
           </section>
         )}

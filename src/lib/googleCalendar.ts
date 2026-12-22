@@ -17,6 +17,7 @@ import { useSyncExternalStore } from 'react'
 import {
   eventHooks,
   eventsStore,
+  getWorkspaceAccount,
   persisted,
   prettyCode,
   type CalendarEvent,
@@ -57,22 +58,10 @@ const DEFAULTS: GoogleSettings = {
 export const googleSettings = persisted<GoogleSettings>(
   'bell3.google',
   DEFAULTS,
-  (v): v is GoogleSettings => !!v && typeof v === 'object',
+  (v): v is GoogleSettings => !!v && typeof v === 'object' && Array.isArray((v as GoogleSettings).accounts),
+  true,
 )
-// Older saves may miss newer keys.
-googleSettings.set((g) => {
-  const next = { ...DEFAULTS, ...g, clientId: g.clientId || DEFAULTS.clientId }
-  // 3.0 had one account.
-  if (!Array.isArray(next.accounts)) next.accounts = []
-  if (next.connected && !next.accounts.length)
-    next.accounts = [{ email: next.account || '', status: 'ok', error: '', lastSync: next.lastSync }]
-  next.connected = next.accounts.length > 0
-  return next
-})
-
-export const googleEvents = persisted<CalendarEvent[]>('bell3.google.events', [], (v): v is CalendarEvent[] =>
-  Array.isArray(v),
-)
+export const googleEvents = persisted<CalendarEvent[]>('bell3.google.events', [], (v): v is CalendarEvent[] => Array.isArray(v), true)
 
 const patch = (p: Partial<GoogleSettings>) => googleSettings.set((g) => ({ ...g, ...p }))
 export const isDesktopGoogle = () => !!window.bell?.google
@@ -157,6 +146,8 @@ const setAccount = (email: string, p: Partial<GoogleAccountState>) =>
 
 /** Connect a Google account (another one if some are connected already). */
 export async function connectGoogle(hint = ''): Promise<void> {
+  const account = getWorkspaceAccount()
+  if (!account) throw new Error('Sign in to Zpot first.')
   const { clientId, clientSecret } = googleSettings.get()
   if (!/\.apps\.googleusercontent\.com$/.test(clientId.trim()))
     throw new Error('That does not look like a client ID. It ends in .apps.googleusercontent.com')
@@ -170,6 +161,7 @@ export async function connectGoogle(hint = ''): Promise<void> {
   const cal = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary', { headers: { authorization: `Bearer ${tok.value}` } })
     .then((r) => r.json())
     .catch(() => ({}))
+  if (getWorkspaceAccount() !== account) return
   const email: string = cal?.id || hint || 'Google account'
   tokens.set(email, tok)
   const first = googleSettings.get().accounts.length === 0
@@ -182,7 +174,7 @@ export async function connectGoogle(hint = ''): Promise<void> {
   })
   await syncGoogle()
   // Copy Zpot events that were made before connecting.
-  if (first && googleSettings.get().push) {
+  if (getWorkspaceAccount() === account && first && googleSettings.get().push) {
     for (const e of eventsStore.get()) if (!e.googleId && isFuture(e)) void pushAdd(e)
   }
 }
@@ -192,6 +184,7 @@ export const reconnectGoogle = (email: string) => connectGoogle(email)
 
 /** Remove one account, or all of them. */
 export async function disconnectGoogle(email?: string) {
+  const account = getWorkspaceAccount()
   const list = email ? [email] : googleSettings.get().accounts.map((a) => a.email)
   for (const e of list) {
     const t = tokens.get(e)?.value
@@ -199,6 +192,7 @@ export async function disconnectGoogle(email?: string) {
     if (isDesktopGoogle()) await window.bell.google!.disconnect(e).catch(() => undefined)
     else if (t && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(t, () => undefined)
   }
+  if (getWorkspaceAccount() !== account) return
   googleSettings.set((g) => {
     const accounts = g.accounts.filter((a) => !list.includes(a.email))
     return { ...g, accounts, connected: accounts.length > 0, account: accounts[0]?.email ?? '', lastSync: accounts.length ? g.lastSync : 0, error: '' }
@@ -263,7 +257,8 @@ async function fetchAccount(email: string): Promise<any[]> {
 let syncing: Promise<void> | null = null
 /** Pull every connected account. One account failing does not stop the others. */
 export function syncGoogle(): Promise<void> {
-  if (!googleSettings.get().accounts.length) return Promise.resolve()
+  const account = getWorkspaceAccount()
+  if (!account || !googleSettings.get().accounts.length) return Promise.resolve()
   if (syncing) return syncing
   syncing = (async () => {
     try {
@@ -277,9 +272,11 @@ export function syncGoogle(): Promise<void> {
         let items: any[]
         try {
           items = await fetchAccount(acc.email)
+          if (getWorkspaceAccount() !== account) return
           setAccount(acc.email, { status: 'ok', error: '', lastSync: Date.now() })
           anyOk = true
         } catch (e) {
+          if (getWorkspaceAccount() !== account) return
           lastErr = (e as Error).message
           setAccount(acc.email, { status: 'reconnect', error: lastErr })
           // Keep showing what we had from this account.
@@ -342,11 +339,13 @@ const canPush = () => {
 }
 
 async function pushAdd(e: CalendarEvent) {
+  const account = getWorkspaceAccount()
   try {
     const made = await gapi(primary(), API, { method: 'POST', body: JSON.stringify(toGoogle(e)) })
+    if (getWorkspaceAccount() !== account) return
     if (made?.id) eventsStore.set((list) => list.map((x) => (x.id === e.id ? { ...x, googleId: made.id } : x)))
   } catch (err) {
-    patch({ error: (err as Error).message })
+    if (getWorkspaceAccount() === account) patch({ error: (err as Error).message })
   }
 }
 
@@ -356,9 +355,10 @@ eventHooks.added = (e) => {
 eventHooks.updated = (e) => {
   if (!canPush()) return
   if (!e.googleId) return void pushAdd(e)
-  void gapi(primary(), `${API}/${encodeURIComponent(e.googleId)}`, { method: 'PATCH', body: JSON.stringify(toGoogle(e)) }).catch((err) =>
-    patch({ error: (err as Error).message }),
-  )
+  const account = getWorkspaceAccount()
+  void gapi(primary(), `${API}/${encodeURIComponent(e.googleId)}`, { method: 'PATCH', body: JSON.stringify(toGoogle(e)) }).catch((err) => {
+    if (getWorkspaceAccount() === account) patch({ error: (err as Error).message })
+  })
 }
 eventHooks.removed = (e) => {
   if (!googleSettings.get().accounts.length || !e.googleId) return
@@ -367,17 +367,21 @@ eventHooks.removed = (e) => {
 
 /* ---------------- background + hooks ---------------- */
 
-let timer: number | undefined
 export function startGoogleSync() {
-  if (timer) return
   const tick = () => {
     if (googleSettings.get().accounts.length) void syncGoogle().catch(() => undefined)
   }
   tick()
-  timer = window.setInterval(tick, 5 * 60_000)
-  window.addEventListener('focus', () => {
+  const timer = window.setInterval(tick, 5 * 60_000)
+  const onFocus = () => {
     if (Date.now() - googleSettings.get().lastSync > 60_000) tick()
-  })
+  }
+  window.addEventListener('focus', onFocus)
+  return () => {
+    window.clearInterval(timer)
+    window.removeEventListener('focus', onFocus)
+    tokens.clear()
+  }
 }
 
 function useS<T>(store: { get(): T; subscribe(fn: () => void): () => void }) {

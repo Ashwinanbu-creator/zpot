@@ -1,123 +1,131 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Logo } from '../components/Logo'
+import { accountError, registerAccount, resetAccountPassword, signIntoAccount } from '../lib/auth'
 import type { Profile } from '../types'
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+type Mode = 'sign-in' | 'sign-up' | 'reset'
 
-/**
- * Zpot 3 sign-up.
- *
- * Nobody has to sign up to look around: the dashboard, calendar, tasks and
- * notes are all open on first launch. The moment someone starts or joins a
- * session, though, the meeting server needs a name to show and an email for
- * the host's register, so this asks — once — and then carries on with what
- * they were doing.
- */
 export function SignUpDialog({
   emailDomain,
   reason,
+  initialMode,
   onSaved,
   onCancel,
 }: {
   emailDomain: string
   reason: string
-  onSaved: (profile: Profile) => void
+  initialMode: Exclude<Mode, 'reset'>
+  onSaved: (account: { id: string; profile: Profile }) => void
   onCancel: () => void
 }) {
+  const [mode, setMode] = useState<Mode>(initialMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [submitted, setSubmitted] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const title = mode === 'sign-up' ? 'Sign up' : mode === 'sign-in' ? 'Sign in' : 'Reset password'
 
-  const domain = emailDomain.replace(/^@/, '')
-  const trimmedName = name.trim()
-  const trimmedEmail = email.trim().toLowerCase()
-  const nameError = trimmedName.length < 2 ? 'Enter your full name.' : null
-  const emailError = !EMAIL_RE.test(trimmedEmail)
-    ? 'Enter a valid email address.'
-    : domain && !trimmedEmail.endsWith(`@${domain}`)
-      ? `Use your @${domain} address.`
-      : null
+  function changeMode(next: Mode) {
+    setMode(next)
+    setPassword('')
+    setNotice('')
+    setError('')
+  }
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) onCancel()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
+  }, [busy, onCancel])
 
-  async function save() {
-    if (saving) return
-    setSubmitted(true)
-    if (nameError || emailError) return
-    setSaving(true)
-    setFailed('')
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    const address = email.trim().toLowerCase()
+    const domain = emailDomain.replace(/^@/, '').toLowerCase()
+    setError('')
+    setNotice('')
+    if (domain && !address.endsWith(`@${domain}`)) {
+      setError(`Use your @${domain} address.`)
+      return
+    }
+    if (mode === 'sign-up' && name.trim().length < 2) {
+      setError('Enter your full name.')
+      return
+    }
+
+    setBusy(true)
     try {
-      const saved = await window.bell.saveProfile({ name: trimmedName, email: trimmedEmail })
-      // Asked here rather than at launch: the camera and microphone matter
-      // only once somebody is about to be in a meeting.
-      window.bell.requestMediaAccess().catch(() => undefined)
-      onSaved(saved)
-    } catch {
-      setFailed('Your details could not be saved. Try again.')
+      if (mode === 'sign-up') {
+        await registerAccount(name.trim(), address, password)
+        changeMode('sign-in')
+        setNotice('Check your inbox to verify your email, then sign in.')
+      } else if (mode === 'reset') {
+        await resetAccountPassword(address)
+        changeMode('sign-in')
+        setNotice('If this email has an account, a password reset link is on its way.')
+      } else {
+        onSaved(await signIntoAccount(address, password))
+      }
+    } catch (error) {
+      if (mode === 'reset' && (error as { code?: string }).code === 'auth/user-not-found') {
+        changeMode('sign-in')
+        setNotice('If this email has an account, a password reset link is on its way.')
+      } else {
+        setError(accountError(error))
+      }
     } finally {
-      setSaving(false)
+      setBusy(false)
     }
   }
 
   return (
-    <div className="s-modal-back" onMouseDown={onCancel}>
-      <div className="s-modal s-signup" role="dialog" aria-label="Sign up" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="s-modal-back" onMouseDown={() => !busy && onCancel()}>
+      <form className="s-modal s-signup" role="dialog" aria-modal="true" aria-label={title} onSubmit={submit} onMouseDown={(event) => event.stopPropagation()}>
         <div className="s-signup-head">
           <Logo />
           <div>
-            <h2>Sign up to continue</h2>
-            <p className="s-hint">{reason}</p>
+            <h2>{title}</h2>
+            {reason && <p className="s-hint">{reason}</p>}
           </div>
         </div>
-        <div className="s-field">
-          <label htmlFor="su-name">Full name</label>
-          <input
-            id="su-name"
-            className="s-input"
-            value={name}
-            autoFocus
-            autoComplete="name"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && void save()}
-            placeholder="e.g. Priya Kumar"
-          />
-          {submitted && nameError && <p className="s-hint err">{nameError}</p>}
-        </div>
+        {mode === 'sign-up' && (
+          <div className="s-field">
+            <label htmlFor="su-name">Full name</label>
+            <input id="su-name" className="s-input" autoComplete="name" autoFocus required maxLength={48} value={name} onChange={(event) => setName(event.target.value)} />
+          </div>
+        )}
         <div className="s-field">
           <label htmlFor="su-email">Email</label>
-          <input
-            id="su-email"
-            className="s-input"
-            type="email"
-            value={email}
-            autoComplete="email"
-            spellCheck={false}
-            onChange={(e) => setEmail(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && void save()}
-            placeholder={domain ? `you@${domain}` : 'you@company.com'}
-          />
-          {submitted && emailError && <p className="s-hint err">{emailError}</p>}
+          <input id="su-email" className="s-input" type="email" autoComplete="email" autoFocus={mode !== 'sign-up'} required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
         </div>
-        {failed && <div className="s-alert">{failed}</div>}
-        <p className="s-hint">
-          Other people in a meeting see your name. Only the host sees your email. Saved on this device until you sign
-          out.
-        </p>
+        {mode !== 'reset' && (
+          <div className="s-field">
+            <label htmlFor="su-password">Password</label>
+            <input id="su-password" className="s-input" type="password" autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'} required minLength={mode === 'sign-up' ? 8 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} />
+          </div>
+        )}
+        {error && <div className="s-alert" role="alert">{error}</div>}
+        {notice && <p className="s-hint" role="status">{notice}</p>}
         <div className="s-modal-actions">
-          <button className="s-btn" onClick={onCancel}>
-            Not now
-          </button>
-          <button className="s-btn primary" onClick={() => void save()} disabled={saving}>
-            {saving ? 'Saving…' : 'Sign up and continue'}
+          <button type="button" className="s-btn" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button type="submit" className="s-btn primary" disabled={busy}>
+            {busy ? 'Please wait…' : mode === 'reset' ? 'Send reset link' : title}
           </button>
         </div>
-      </div>
+        <div className="s-row">
+          <button type="button" className="s-btn ghost sm" onClick={() => changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')} disabled={busy}>
+            {mode === 'sign-in' ? 'Create an account' : 'Back to sign in'}
+          </button>
+          {mode === 'sign-in' && (
+            <button type="button" className="s-btn ghost sm" onClick={() => changeMode('reset')} disabled={busy}>Forgot password?</button>
+          )}
+        </div>
+      </form>
     </div>
   )
 }

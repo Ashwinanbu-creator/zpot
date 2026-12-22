@@ -25,7 +25,7 @@ export type InboxItem = {
 }
 
 const isArr = <T,>(v: unknown): v is T[] => Array.isArray(v)
-export const inboxStore = persisted<InboxItem[]>('bell3.inbox', [], isArr)
+export const inboxStore = persisted<InboxItem[]>('bell3.inbox', [], isArr, true)
 export const useInbox = () => useStore(inboxStore)
 
 export function pushInbox(item: Omit<InboxItem, 'at' | 'read'>) {
@@ -47,7 +47,7 @@ export type VisitedRoom = {
   people?: number
   checkedAt?: number
 }
-export const visitedStore = persisted<VisitedRoom[]>('bell3.visited', [], isArr)
+export const visitedStore = persisted<VisitedRoom[]>('bell3.visited', [], isArr, true)
 export const useVisited = () => useStore(visitedStore)
 
 const plain = (c: string) => c.replace(/[^A-Z0-9]/gi, '').toUpperCase()
@@ -74,12 +74,14 @@ let watchTimer: number | undefined
 export function startRoomWatch(base: string, sysNotify: (title: string, body: string, onClick: () => void) => void, onJoin: (code: string) => void) {
   if (watchTimer) return () => undefined
   let busy = false
+  let stopped = false
   const tick = async () => {
-    if (busy || !navigator.onLine) return
+    if (stopped || busy || !navigator.onLine) return
     busy = true
     try {
       for (const r of visitedStore.get()) {
         const hit = await lookupMeeting(base, plain(r.code))
+        if (stopped) return
         if (!hit || typeof hit.live !== 'boolean') continue // an older server cannot tell
         const mode = (hit.mode as MeetingMode) || r.mode
         const name = hit.className || r.name
@@ -91,7 +93,7 @@ export function startRoomWatch(base: string, sysNotify: (title: string, body: st
           const title = `${name} is live`
           const body = `The host started a ${MODE_WORD[mode]} in your existing room “${name}”. Join now?`
           pushInbox({ id: `live:${r.code}:${Date.now()}`, kind: 'room', title, body, action: { type: 'join', code: plain(r.code) } })
-          sysNotify(title, body, () => onJoin(plain(r.code)))
+          sysNotify(title, body, () => { if (!stopped) onJoin(plain(r.code)) })
         }
       }
     } finally {
@@ -99,9 +101,11 @@ export function startRoomWatch(base: string, sysNotify: (title: string, body: st
     }
   }
   // A room you are leaving is still "live"; the first check after that sets the baseline.
-  window.setTimeout(() => void tick(), 4000)
+  const firstCheck = window.setTimeout(() => void tick(), 4000)
   watchTimer = window.setInterval(() => void tick(), 60_000)
   return () => {
+    stopped = true
+    window.clearTimeout(firstCheck)
     window.clearInterval(watchTimer)
     watchTimer = undefined
   }

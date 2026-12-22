@@ -410,11 +410,7 @@ function titleBarOptions() {
   }
 }
 
-/**
- * Bell 3 — Calendar, Tasks, Notes, Recordings and Settings each open in their
- * own window on the desktop, so they can be closed with the usual red button
- * instead of navigating back. One window per page: asking again focuses it.
- */
+/** One native window per page. Opening the same page again focuses it. */
 const PANEL_PAGES = ['calendar', 'tasks', 'notes', 'recordings', 'settings', 'profile'] as const
 type PanelPage = (typeof PANEL_PAGES)[number]
 const PANEL_TITLES: Record<PanelPage, string> = {
@@ -444,13 +440,12 @@ function openPanel(page: PanelPage, section?: string) {
     settings: [940, 680],
     profile: [720, 780],
   }
-  /*
-   * Like Zoom's Settings: a window that floats over Bell, centred on it, and
-   * moves with it. The green button maximises it to fill the screen (a child
-   * window cannot take its own full-screen Space, so it zooms instead).
-   */
-  const parent = win && !win.isDestroyed() ? win : undefined
-  const area = parent ? parent.getBounds() : electronScreen.getPrimaryDisplay().workArea
+  const independent = page !== 'settings' && page !== 'profile'
+  const mainWindow = win && !win.isDestroyed() ? win : undefined
+  const mainBounds = mainWindow?.getBounds()
+  const display = mainBounds ? electronScreen.getDisplayMatching(mainBounds) : electronScreen.getPrimaryDisplay()
+  const parent = independent ? undefined : mainWindow
+  const area = parent?.getBounds() ?? display.workArea
   const width = Math.min(sizes[page][0], Math.max(640, area.width - 80))
   const height = Math.min(sizes[page][1], Math.max(520, area.height - 80))
   const panel = new BrowserWindow({
@@ -461,7 +456,8 @@ function openPanel(page: PanelPage, section?: string) {
     minWidth: 640,
     minHeight: 520,
     parent,
-    fullscreenable: false,
+    fullscreenable: independent,
+    minimizable: independent,
     maximizable: true,
     show: false,
     title: `Zpot — ${PANEL_TITLES[page]}`,

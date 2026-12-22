@@ -4,7 +4,7 @@ import { avatarStore, imageToAvatar, useAvatar } from '../lib/avatar'
 import { STOCK_AVATARS } from '../lib/stockAvatars'
 import { GoogleCalendarCard } from '../apps/GoogleCalendarCard'
 import { initialsOf } from './ProfileEditor'
-import { forgetAccount, MAX_ACCOUNTS, rememberCurrent, switchTo, useAccounts } from '../lib/accounts'
+import { renameAccount } from '../lib/auth'
 import { useEffect } from 'react'
 import type { Profile } from '../types'
 
@@ -47,7 +47,7 @@ export function ProfilePage({
     if (n.length < 2) return setMsg({ ok: false, text: 'Enter your name (at least 2 letters).' })
     setSaving(true)
     try {
-      const saved = await window.bell.saveProfile({ name: n, email: profile!.email })
+      const saved = await renameAccount(n, profile!.email)
       onSaved?.(saved)
       setMsg({ ok: true, text: 'Name saved.' })
     } catch {
@@ -61,7 +61,6 @@ export function ProfilePage({
     if (!file) return
     try {
       avatarStore.set(await imageToAvatar(file))
-      rememberCurrent(profile)
       setMsg({ ok: true, text: 'Photo updated.' })
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : 'That image could not be read.' })
@@ -86,7 +85,7 @@ export function ProfilePage({
           <h2>Profile picture</h2>
           <span className="s-row">
             {photo && (
-              <button className="s-btn sm ghost" onClick={() => { avatarStore.set(null); rememberCurrent(profile) }}>
+              <button className="s-btn sm ghost" onClick={() => { avatarStore.set(null) }}>
                 <TrashIcon className="ico" /> Remove
               </button>
             )}
@@ -102,8 +101,7 @@ export function ProfilePage({
               className={`s-stock${photo === a.url ? ' on' : ''}`}
               onClick={() => {
                 avatarStore.set(a.url)
-                rememberCurrent(profile)
-                setMsg({ ok: true, text: `Picture set to ${a.name.toLowerCase()}.` })
+                          setMsg({ ok: true, text: `Picture set to ${a.name.toLowerCase()}.` })
               }}
               title={a.name}
             >
@@ -151,7 +149,6 @@ export function ProfilePage({
           </div>
           <span className="s-profile-email">{profile.email}</span>
         </div>
-        <AccountSwitcher profile={profile} onSaved={onSaved} onMessage={setMsg} />
       </section>
 
       {msg && <p className={`s-profile-msg${msg.ok ? ' ok' : ''}`} role="status">{msg.text}</p>}
@@ -167,100 +164,6 @@ export function ProfilePage({
           <LogOutIcon className="ico" /> Sign out
         </button>
       </section>
-    </div>
-  )
-}
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-
-/** Accounts on this computer (up to 3): switch, add, remove. */
-function AccountSwitcher({
-  profile,
-  onSaved,
-  onMessage,
-}: {
-  profile: Profile
-  onSaved?: (p: Profile) => void
-  onMessage: (m: { ok: boolean; text: string }) => void
-}) {
-  const accounts = useAccounts()
-  const [adding, setAdding] = useState(false)
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  // Keep this account in the list (its photo is saved when it is changed).
-  useEffect(() => rememberCurrent(profile), [profile.email, profile.name])
-
-  const others = accounts.filter((a) => a.email.toLowerCase() !== profile.email.toLowerCase())
-  const full = accounts.length >= MAX_ACCOUNTS
-
-  async function go(next: { name: string; email: string }, verb: string) {
-    setBusy(true)
-    try {
-      const saved = await switchTo(profile, next)
-      onSaved?.(saved)
-      onMessage({ ok: true, text: `${verb} ${saved.name}.` })
-      setAdding(false)
-      setName('')
-      setEmail('')
-    } catch (e) {
-      onMessage({ ok: false, text: e instanceof Error ? e.message : 'Could not switch account.' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function add(e: React.FormEvent) {
-    e.preventDefault()
-    const n = name.trim()
-    const m = email.trim()
-    if (n.length < 2) return onMessage({ ok: false, text: 'Enter a name for the new account.' })
-    if (!EMAIL.test(m)) return onMessage({ ok: false, text: 'Enter a valid email address.' })
-    if (accounts.some((a) => a.email.toLowerCase() === m.toLowerCase())) return onMessage({ ok: false, text: 'That account is already here.' })
-    void go({ name: n, email: m }, 'Signed in as')
-  }
-
-  return (
-    <div className="s-acc">
-      {others.map((a) => (
-        <div key={a.email} className="s-acc-row">
-          <span className="s-acc-pic">{a.avatar ? <img src={a.avatar} alt="" /> : initialsOf(a.name)}</span>
-          <div className="s-acc-text">
-            <strong>{a.name}</strong>
-            <small>{a.email}</small>
-          </div>
-          <button className="s-btn sm primary" disabled={busy} onClick={() => void go(a, 'Switched to')}>
-            Switch
-          </button>
-          <button className="s-btn sm ghost" disabled={busy} onClick={() => forgetAccount(a.email)} aria-label={`Remove ${a.email}`}>
-            Remove
-          </button>
-        </div>
-      ))}
-
-      {adding ? (
-        <form className="s-acc-add-form" onSubmit={add}>
-          <input className="s-input" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={48} autoFocus aria-label="Name" />
-          <input className="s-input" type="email" placeholder="you@gmail.com or you@zohocorp.com" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} aria-label="Email" />
-          <button type="button" className="s-btn sm" onClick={() => setAdding(false)}>
-            Cancel
-          </button>
-          <button type="submit" className="s-btn sm primary" disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-      ) : (
-        <button className="s-acc-add" disabled={full} onClick={() => setAdding(true)}>
-          <span className="s-acc-plus" aria-hidden>
-            +
-          </span>
-          <span>
-            <strong>Add another account</strong>
-            <small>{full ? `You have the maximum of ${MAX_ACCOUNTS} accounts. Remove one to add another.` : `Up to ${MAX_ACCOUNTS} accounts; switch any time.`}</small>
-          </span>
-        </button>
-      )}
     </div>
   )
 }

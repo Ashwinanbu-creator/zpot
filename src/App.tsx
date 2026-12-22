@@ -1,4 +1,4 @@
-import { avatarStore } from './lib/avatar'
+import { observeAccount, signOutAccount } from './lib/auth'
 import { applyDocumentSettings, logSession } from './lib/settings'
 import { recordVisit } from './lib/inbox'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -8,7 +8,7 @@ import { AppShell } from './shell/AppShell'
 import { SignUpDialog } from './shell/SignUpDialog'
 import { MeetingScreen } from './screens/MeetingScreen'
 import { WatchScreen } from './screens/WatchScreen'
-import { themeStore, useStore } from './lib/workspaceStore'
+import { setWorkspaceAccount, themeStore, useStore } from './lib/workspaceStore'
 import { RecordingsFolderScreen } from './screens/RecordingsFolderScreen'
 import { canChooseFolder, forgetHostKey, isBrowser } from './lib/platform'
 import { HostScreen } from './screens/HostScreen'
@@ -30,6 +30,11 @@ export default function App() {
   const [config, setConfig] = useState<BellConfig | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const [accountReady, setAccountReady] = useState(false)
+  const [accountId, setAccountId] = useState<string | null>(null)
+  const [workspaceEpoch, setWorkspaceEpoch] = useState(0)
+  const activeAccount = useRef<string | null>(null)
+  const legacyEmail = useRef<string | null>(null)
   const [startedAt, setStartedAt] = useState(Date.now())
   /** Where a recording would land now — resolved by the main process, not guessed. */
   const [recordingsFolder, setRecordingsFolder] = useState('')
@@ -49,7 +54,7 @@ export default function App() {
    * session asks for a name and email first, then carries on with whatever
    * the person pressed — `signUp.then` is that action.
    */
-  const [signUp, setSignUp] = useState<{ reason: string; then: (p: Profile) => void } | null>(null)
+  const [signUp, setSignUp] = useState<{ mode: 'sign-in' | 'sign-up'; reason: string; then: (p: Profile) => void } | null>(null)
   // A ref as well as state: the action that runs right after sign-up was
   // created before the profile existed, and must not see the stale null.
   const profileRef = useRef<Profile | null>(null)
@@ -57,8 +62,37 @@ export default function App() {
   const requireProfile = useCallback((reason: string, then: (p: Profile) => void) => {
     const who = profileRef.current
     if (who) then(who)
-    else setSignUp({ reason, then })
+    else setSignUp({ mode: 'sign-up', reason, then })
   }, [])
+
+  const openSignIn = () => setSignUp({ mode: 'sign-in', reason: '', then: () => undefined })
+  const applyAccount = useCallback((account: { id: string; profile: Profile } | null) => {
+    const id = account?.id ?? null
+    if (activeAccount.current && activeAccount.current !== id) {
+      setWorkspaceEpoch((epoch) => epoch + 1)
+    }
+    activeAccount.current = id
+    setWorkspaceAccount(id, !!account && legacyEmail.current === account.profile.email)
+    profileRef.current = account?.profile ?? null
+    setProfile(profileRef.current)
+    setAccountId(id)
+  }, [])
+  useEffect(() => {
+    let disposed = false
+    let stop: (() => void) | undefined
+    void window.bell.getProfile().catch(() => null).then((previous) => {
+      if (disposed) return
+      legacyEmail.current = previous?.email.trim().toLowerCase() ?? null
+      stop = observeAccount((account) => {
+        applyAccount(account)
+        setAccountReady(true)
+      })
+    })
+    return () => {
+      disposed = true
+      stop?.()
+    }
+  }, [applyAccount])
 
   /**
    * Light or dark, everywhere. 'system' follows the OS and keeps following it
@@ -66,7 +100,7 @@ export default function App() {
    */
   const theme = useStore(themeStore)
   // Google Calendar: pull on launch, then every 5 minutes.
-  useEffect(() => (PANEL ? undefined : startGoogleSync()), [])
+  useEffect(() => (PANEL || !accountId ? undefined : startGoogleSync()), [accountId])
   useEffect(() => applyDocumentSettings(), [])
 
   // Statistics: remember each session (mode, role, length) on this device.
@@ -138,11 +172,8 @@ export default function App() {
       })
       .catch(() => undefined)
 
-    Promise.all([window.bell.getConfig(), window.bell.getProfile()])
-      .then(([cfg, prof]) => {
-        setConfig(cfg)
-        setProfile(prof)
-      })
+    window.bell.getConfig()
+      .then(setConfig)
       .catch(console.error)
       .finally(() => setLoaded(true))
 
@@ -154,13 +185,10 @@ export default function App() {
 
   /** Another window changed the profile, config or folder: re-read them. */
   const reloadState = useCallback(() => {
-    return Promise.all([window.bell.getConfig(), window.bell.getProfile(), window.bell.recording.folder()])
-      .then(([cfg, prof, folder]) => {
+    return Promise.all([window.bell.getConfig(), window.bell.recording.folder()])
+      .then(([cfg, folder]) => {
         setConfig(cfg)
-        profileRef.current = prof
-        setProfile(prof)
         setRecordingsFolder(folder)
-        if (!prof) avatarStore.set(null)
       })
       .catch(() => undefined)
   }, [])
@@ -198,29 +226,28 @@ export default function App() {
     room.leave()
   }, [room])
 
-  /**
-   * Sign out: forget the saved identity and fall back to the profile screen.
-   *
-   * The local state is cleared whatever the main process says, because a person
-   * who has pressed Sign out on a shared Mac should not be left looking at
-   * their own name because a file could not be deleted.
-   */
   const handleSignOut = useCallback(async () => {
-    try {
-      await window.bell.clearProfile()
-      avatarStore.set(null)
-    } catch {
-      /* nothing useful to say; clearing the screen matters more */
-    }
-    // The remembered host key goes with the identity. On a shared machine this
-    // is the lever that takes hosting rights back, so it must not survive the
-    // one action a person takes when they are done with someone else's browser.
+    applyAccount(null)
     forgetHostKey()
-    setProfile(null)
-    window.bell.notifyStateChanged?.()
-  }, [])
+    await signOutAccount()
+  }, [applyAccount])
 
-  if (!loaded) return <section className="lobby" />
+  if (!loaded || !accountReady) return <section className="lobby" />
+
+  const authDialog = signUp && (
+    <SignUpDialog
+      emailDomain={config?.emailDomain ?? ''}
+      initialMode={signUp.mode}
+      reason={signUp.reason}
+      onCancel={() => setSignUp(null)}
+      onSaved={(account) => {
+        const next = signUp.then
+        setSignUp(null)
+        applyAccount(account)
+        next(account.profile)
+      }}
+    />
+  )
 
   /**
    * Asked once, after we know who they are and before they can open a class:
@@ -235,6 +262,8 @@ export default function App() {
       <>
         <AppShell
           panel={PANEL}
+          key={workspaceEpoch}
+          onSignIn={openSignIn}
           onRequireProfile={requireProfile}
           config={config}
           profile={profile}
@@ -261,21 +290,7 @@ export default function App() {
               .catch(() => undefined)
           }}
         />
-        {signUp && (
-          <SignUpDialog
-            emailDomain={config?.emailDomain ?? ''}
-            reason={signUp.reason}
-            onCancel={() => setSignUp(null)}
-            onSaved={(saved) => {
-              const next = signUp.then
-              setSignUp(null)
-              profileRef.current = saved
-              setProfile(saved)
-              notifyOthers()
-              next(saved)
-            }}
-          />
-        )}
+        {authDialog}
       </>
     )
   }
@@ -325,6 +340,8 @@ export default function App() {
   return (
     <>
     <AppShell
+      key={workspaceEpoch}
+      onSignIn={openSignIn}
       onRequireProfile={requireProfile}
       config={config}
       profile={profile}
@@ -351,21 +368,7 @@ export default function App() {
           .catch(() => undefined)
       }}
     />
-    {signUp && (
-      <SignUpDialog
-        emailDomain={config?.emailDomain ?? ''}
-        reason={signUp.reason}
-        onCancel={() => setSignUp(null)}
-        onSaved={(saved) => {
-          const next = signUp.then
-          setSignUp(null)
-          profileRef.current = saved
-          setProfile(saved)
-          notifyOthers()
-          next(saved)
-        }}
-      />
-    )}
+    {authDialog}
     </>
   )
 }

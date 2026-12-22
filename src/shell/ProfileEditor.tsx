@@ -1,3 +1,4 @@
+import { renameAccount } from '../lib/auth'
 import { useEffect, useRef, useState } from 'react'
 import { CloseIcon, TrashIcon } from '../components/Icons'
 import { avatarStore, imageToAvatar, useAvatar } from '../lib/avatar'
@@ -35,7 +36,7 @@ export function ProfileEditor({
 }) {
   const current = useAvatar()
   const [name, setName] = useState(profile.name)
-  const [email, setEmail] = useState(profile.email)
+  const email = profile.email
   const [photo, setPhoto] = useState<string | null>(current)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -65,7 +66,7 @@ export function ProfileEditor({
     if (!EMAIL.test(m)) return setError('Enter a valid email address.')
     setSaving(true)
     try {
-      const saved = await window.bell.saveProfile({ name: n, email: m })
+      const saved = await renameAccount(n, m)
       avatarStore.set(photo)
       onSaved(saved)
       onClose()
@@ -114,7 +115,7 @@ export function ProfileEditor({
           </label>
           <label>
             <span>Email</span>
-            <input className="s-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} />
+            <input className="s-input" type="email" value={email} readOnly />
           </label>
         </div>
 

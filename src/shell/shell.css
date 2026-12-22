@@ -1299,9 +1299,7 @@ html[data-platform='mac'] .s-sidebar {
   height: 72px;
   padding: 0 32px;
   border-bottom: 1px solid var(--s-line);
-  background: color-mix(in srgb, var(--s-bg) 82%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: var(--s-bg);
   -webkit-app-region: drag;
 }
 .s-topbar-actions { display: flex; align-items: center; gap: 12px; -webkit-app-region: no-drag; }
@@ -1311,7 +1309,7 @@ html[data-platform='mac'] .s-sidebar {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  border: 0;
+  border: 1px solid var(--s-line-strong);
   background: transparent;
   color: var(--s-text-2);
   transition: background .15s, color .15s;
@@ -1770,7 +1768,7 @@ html[data-theme='light'] {
   border-radius: 0;
   border-left: 1px solid var(--s-line);
 }
-.shell:not(.is-panel) .s-topbar { border-radius: 0; background: transparent; border-bottom: 0; }
+.shell:not(.is-panel) .s-topbar { border-radius: 0; border-bottom: 0; }
 
 /* ---- Icon rail ---- */
 .shell:not(.is-panel) .s-sidebar {
@@ -1864,11 +1862,6 @@ html[data-theme='dark'] .s-sidebar .s-nav-item.on { background: #2a2b30; }
 .s-panel-title { font-size: 15px; font-weight: 650; }
 .s-panel-bar .s-topbar-actions { margin-left: auto; }
 .shell.is-panel .s-head h1 { display: none; }
-.shell:not(.is-panel) .s-topbar {
-  background: color-mix(in srgb, var(--s-bg) 82%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-}
 
 /* ---- Rail footer: Settings above the avatar ---- */
 .shell:not(.is-panel) .s-sidebar .s-side-foot { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -2003,10 +1996,28 @@ html[data-theme='dark'] .s-sidebar .s-nav-item.on { background: #2a2b30; }
   position: sticky;
   top: 0;
   z-index: 3;
-  padding-block: 12px;
+  padding: 10px 16px;
   background: var(--s-bg);
   border-bottom: 1px solid var(--s-line);
 }
+.s-workspace-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.s-workspace-controls {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+.s-workspace-window.is-collapsed {
+  top: auto;
+  max-width: 360px;
+}
+.s-workspace-window.is-collapsed > .s-workspace-bar { border-bottom: 0; }
+.s-workspace-window.is-collapsed > .s-page { display: none; }
 @media (max-width: 600px) {
   .s-workspace-window.is-floating {
     inset-inline: calc(var(--s-sidebar-w) + 4px) 4px;
