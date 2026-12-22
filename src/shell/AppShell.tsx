@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './shell.css'
 
 import { Logo } from '../components/Logo'
@@ -34,6 +34,8 @@ import {
   UserIcon,
   InfoIcon,
   MonitorIcon,
+  MaximizeIcon,
+  MinimizeIcon,
   SearchIcon,
   SunIcon,
   TasksIcon,
@@ -93,8 +95,13 @@ import {
 
 export type ShellPage = 'home' | 'calendar' | 'tasks' | 'notes' | 'meeting' | 'class' | 'watch' | 'join' | 'recordings' | 'settings' | 'profile'
 
-type PanelPage = 'calendar' | 'tasks' | 'notes' | 'recordings' | 'settings' | 'profile'
-const PANEL_PAGES: PanelPage[] = ['calendar', 'tasks', 'notes', 'recordings', 'settings', 'profile']
+type WorkspacePage = 'calendar' | 'tasks' | 'notes' | 'recordings'
+type PanelPage = WorkspacePage | 'settings' | 'profile'
+function isWorkspacePage(page: ShellPage): page is WorkspacePage {
+  return page === 'calendar' || page === 'tasks' || page === 'notes' || page === 'recordings'
+}
+
+const PANEL_PAGES: ShellPage[] = ['calendar', 'tasks', 'notes', 'recordings', 'settings', 'profile']
 const PANEL_TITLE: Record<PanelPage, string> = {
   calendar: 'Calendar',
   tasks: 'Tasks',
@@ -143,16 +150,23 @@ export function AppShell(props: Props) {
   const { profile, onSignOut, error, notice } = props
   const panel = props.panel
   const [page, setPageRaw] = useState<ShellPage>(() => panel ?? (readLinkCode() ? 'join' : 'home'))
-  /** Desktop main window: these pages open in their own window. */
-  const usePanels = !panel && !isBrowser && !!window.bell.openPanel
+  const [minimized, setMinimized] = useState(false)
+  const dashboard = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (dashboard.current) dashboard.current.scrollTop = 0
+  }, [page, minimized])
+  const workspace = isWorkspacePage(page) ? page : null
+  const floating = !!workspace && minimized
+  const usePanels = !isBrowser && !!window.bell.openPanel
   // Where you came from, so every page has a way back.
   const history = useRef<ShellPage[]>([])
   const setPage = (next: ShellPage) => {
-    if ((usePanels || panel) && (PANEL_PAGES as ShellPage[]).includes(next) && next !== panel) {
+    if (usePanels && next !== panel && (panel ? PANEL_PAGES.includes(next) : next === 'settings' || next === 'profile')) {
       window.bell.openPanel?.(next)
       return
     }
     if (panel) return
+    setMinimized(false)
     if (next === page) return
     history.current.push(page)
     if (history.current.length > 30) history.current.shift()
@@ -169,6 +183,7 @@ export function AppShell(props: Props) {
     setPage('settings')
   }
   const goBack = () => {
+    setMinimized(false)
     const prev = history.current.pop()
     setPageRaw(prev && prev !== page ? prev : 'home')
   }
@@ -176,10 +191,11 @@ export function AppShell(props: Props) {
     // Esc / Cmd+[ / mouse back button take you back too.
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
-      if (panel || page === 'home' || document.querySelector('[role="dialog"]')) return
+      if (panel || page === 'home' || document.querySelector('[role="dialog"]:not(.s-workspace-window)')) return
       if ((e.key === 'Escape' && !typing) || ((e.metaKey || e.altKey) && (e.key === '[' || e.key === 'ArrowLeft'))) {
         e.preventDefault()
-        goBack()
+        if (e.key === 'Escape' && floating) setMinimized(false)
+        else goBack()
       }
     }
     const onMouse = (e: MouseEvent) => {
@@ -217,7 +233,7 @@ export function AppShell(props: Props) {
     theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
 
   const nav = (id: ShellPage, label: string, Icon: typeof HomeIcon, badge?: number) => (
-    <button className={`s-nav-item${page === id ? ' on' : ''}`} onClick={() => setPage(id)} title={label}>
+    <button className={`s-nav-item${page === id ? ' on' : ''}`} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)} title={label}>
       <Icon className="ico" />
       <span>{label}</span>
       {badge ? <em className="s-badge red">{badge}</em> : null}
@@ -326,7 +342,7 @@ export function AppShell(props: Props) {
         </div>
       </aside>
 
-      <main className="s-main">
+      <main className="s-main" ref={dashboard}>
         <header className="s-topbar">
           <div className="s-topbar-actions">
             <button
@@ -351,12 +367,12 @@ export function AppShell(props: Props) {
             onClose={() => setCreatingRoom(false)}
             onCreated={(r) => {
               setCreatingRoom(false)
-              setPageRaw('home')
+              setPage('home')
               flash(`“${r.name}” is ready: ${prettyCode(r.code)}`)
             }}
           />
         )}
-        {page !== 'home' && (
+        {page !== 'home' && !workspace && (
           <div className="s-backbar">
             <button className="s-back" onClick={goBack} title="Back (Esc)">
               <ArrowLeftIcon className="ico" />
@@ -369,15 +385,33 @@ export function AppShell(props: Props) {
             <div className="s-alert">{error}</div>
           </div>
         )}
-        {page === 'home' && <HomePage {...props} go={setPage} flash={flash} onStartEvent={startEvent} onCreateRoom={createRoom} />}
+        {(page === 'home' || floating) && <HomePage {...props} go={setPage} flash={flash} onStartEvent={startEvent} onCreateRoom={createRoom} />}
         {(page === 'meeting' || page === 'class' || page === 'watch') && (
           <StartPage key={page} mode={page} {...props} flash={flash} />
         )}
         {page === 'join' && <JoinPage {...props} />}
-        {page === 'calendar' && <CalendarPage onStart={startEvent} onOpenSettings={() => setPage('settings')} />}
-        {page === 'tasks' && <TasksPage />}
-        {page === 'notes' && <NotesPage />}
-        {page === 'recordings' && <RecordingsPage folder={props.recordingsFolder} onChangeFolder={props.onChangeRecordingsFolder} />}
+        {workspace && (
+          <section
+            className={`s-workspace-window${floating ? ' is-floating' : ''}`}
+            role={floating ? 'dialog' : undefined}
+            aria-label={PANEL_TITLE[workspace]}
+          >
+            <div className="s-backbar s-workspace-bar">
+              <button className="s-back" onClick={goBack} title="Back (Esc)">
+                <ArrowLeftIcon className="ico" />
+                Back
+              </button>
+              <button className="s-btn ghost sm" onClick={() => setMinimized(!floating)}>
+                {floating ? <MaximizeIcon className="ico" /> : <MinimizeIcon className="ico" />}
+                {floating ? 'Restore to dashboard' : 'Minimize window'}
+              </button>
+            </div>
+            {workspace === 'calendar' && <CalendarPage onStart={startEvent} onOpenSettings={() => openSettings('calendar')} />}
+            {workspace === 'tasks' && <TasksPage />}
+            {workspace === 'notes' && <NotesPage />}
+            {workspace === 'recordings' && <RecordingsPage folder={props.recordingsFolder} onChangeFolder={props.onChangeRecordingsFolder} />}
+          </section>
+        )}
         {page === 'settings' && <SettingsPage {...props} onSignOut={onSignOut} section={settingsSection} />}
         {page === 'profile' && <ProfilePage profile={props.profile} onSaved={props.onProfileSaved} onSignOut={onSignOut} onRequireProfile={props.onRequireProfile} />}
       </main>

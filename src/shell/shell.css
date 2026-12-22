@@ -1975,6 +1975,45 @@ html[data-theme='dark'] .s-sidebar .s-nav-item.on { background: #2a2b30; }
 .shell:not(.is-panel) { --s-sidebar-w: 88px; grid-template-columns: 88px minmax(0, 1fr); }
 /* Content centred inside the panel. */
 .shell:not(.is-panel) .s-main > .s-page { margin-left: auto; margin-right: auto; }
+.s-workspace-window > .s-page,
+.s-workspace-bar {
+  max-width: 1240px;
+}
+.s-workspace-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.s-nav-item[aria-current='page'] span { color: var(--s-text); }
+.s-workspace-window.is-floating {
+  position: fixed;
+  inset: 76px 16px 16px calc(var(--s-sidebar-w) + 16px);
+  z-index: 65;
+  max-width: 1040px;
+  margin-inline: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--s-bg);
+  border: 1px solid var(--s-line-strong);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+}
+.s-workspace-window.is-floating > .s-workspace-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-block: 12px;
+  background: var(--s-bg);
+  border-bottom: 1px solid var(--s-line);
+}
+@media (max-width: 600px) {
+  .s-workspace-window.is-floating {
+    inset-inline: calc(var(--s-sidebar-w) + 4px) 4px;
+    bottom: 4px;
+  }
+  .s-workspace-bar .s-btn .ico { display: none; }
+}
 /* Schedule tile: the date sits below the calendar's header line. */
 .s-tile-cal em { top: 34px; font-size: 10.5px; letter-spacing: -.01em; }
 /* Panel title sits just right of the window buttons, and at the edge in full screen. */
