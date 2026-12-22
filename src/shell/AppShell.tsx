@@ -1,3 +1,4 @@
+import { ShortcutIcon } from './ShortcutIcon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './shell.css'
 
@@ -439,43 +440,28 @@ function HomePage(
       <HomeClock name={profile ? firstName(profile) : ''} todays={todays.length} />
 
       <div className="s-tiles" role="group" aria-label="Start">
-        <button className="s-tile orange" disabled={connecting} onClick={() => quickStart('meeting')}>
-          <span className="s-tile-ico"><VideoIcon className="ico" /></span>
+        <button className="s-tile meeting" disabled={connecting} onClick={() => quickStart('meeting')}>
+          <ShortcutIcon action="meeting" />
           <span>New meeting</span>
         </button>
-        <button className="s-tile green" disabled={connecting} onClick={() => quickStart('class')}>
-          <span className="s-tile-ico"><ClassIcon className="ico" /></span>
+        <button className="s-tile class" disabled={connecting} onClick={() => quickStart('class')}>
+          <ShortcutIcon action="class" />
           <span>New class</span>
         </button>
-        <button className="s-tile violet" disabled={connecting} onClick={() => quickStart('watch')}>
-          <span className="s-tile-ico"><FilmIcon className="ico" /></span>
+        <button className="s-tile watch" disabled={connecting} onClick={() => quickStart('watch')}>
+          <ShortcutIcon action="watch" />
           <span>Watch party</span>
         </button>
-        <button className="s-tile blue" onClick={() => props.go('join')}>
-          <span className="s-tile-ico"><PlusIcon className="ico" /></span>
+        <button className="s-tile join" onClick={() => props.go('join')}>
+          <ShortcutIcon action="join" />
           <span>Join</span>
         </button>
-        <button className="s-tile pink" onClick={() => props.go('calendar')}>
-          <span className="s-tile-ico s-tile-cal">
-            <CalendarIcon className="ico" />
-            <em>{new Date().getDate()}</em>
-          </span>
+        <button className="s-tile schedule" onClick={() => props.go('calendar')}>
+          <ShortcutIcon action="schedule" />
           <span>Schedule</span>
         </button>
-        <button className="s-tile amber" onClick={() => setPlaying(true)}>
-          <span className="s-tile-ico" aria-hidden>
-            <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <path d="M7.5 7.5l9 9" strokeWidth="3.2" opacity=".55" />
-              <circle cx="7.5" cy="7.5" r=".6" fill="currentColor" />
-              <circle cx="12" cy="7.5" r=".6" fill="currentColor" />
-              <circle cx="16.5" cy="7.5" r=".6" fill="currentColor" />
-              <circle cx="7.5" cy="12" r=".6" fill="currentColor" />
-              <circle cx="16.5" cy="12" r=".6" fill="currentColor" />
-              <circle cx="7.5" cy="16.5" r=".6" fill="currentColor" />
-              <circle cx="12" cy="16.5" r=".6" fill="currentColor" />
-            </svg>
-          </span>
+        <button className="s-tile words" onClick={() => setPlaying(true)}>
+          <ShortcutIcon action="words" />
           <span>Word Finder</span>
         </button>
       </div>
