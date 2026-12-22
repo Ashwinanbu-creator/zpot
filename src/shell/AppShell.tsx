@@ -276,16 +276,6 @@ export function AppShell(props: Props) {
           <header className="s-topbar s-panel-bar">
             <div className="traffic-gap" />
             <strong className="s-panel-title">{PANEL_TITLE[panel]}</strong>
-            <div className="s-topbar-actions">
-              <button
-                className="s-theme-toggle"
-                onClick={() => themeStore.set(resolvedDark ? 'light' : 'dark')}
-                title={resolvedDark ? 'Switch to light theme' : 'Switch to dark theme'}
-                aria-label="Toggle theme"
-              >
-                {resolvedDark ? <SunIcon className="ico" /> : <MoonIcon className="ico" />}
-              </button>
-            </div>
           </header>
           {panel === 'calendar' && <CalendarPage onStart={startEvent} onOpenSettings={() => setPage('settings')} />}
           {panel === 'tasks' && <TasksPage />}
@@ -343,23 +333,25 @@ export function AppShell(props: Props) {
       </aside>
 
       <main className="s-main" ref={dashboard}>
-        <header className="s-topbar">
-          <div className="s-topbar-actions">
-            <button
-              className="s-theme-toggle"
-              onClick={() => themeStore.set(resolvedDark ? 'light' : 'dark')}
-              title={resolvedDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              aria-label="Toggle theme"
-            >
-              {resolvedDark ? <SunIcon className="ico" /> : <MoonIcon className="ico" />}
-            </button>
-            <NotificationBell onAction={onInboxAction} />
-            <button className="s-join-pill" onClick={createRoom}>
-              <PlusIcon className="ico" />
-              Create new room
-            </button>
-          </div>
-        </header>
+        {page === 'home' && (
+          <header className="s-topbar">
+            <div className="s-topbar-actions">
+              <button
+                className="s-theme-toggle"
+                onClick={() => themeStore.set(resolvedDark ? 'light' : 'dark')}
+                title={resolvedDark ? 'Switch to light theme' : 'Switch to dark theme'}
+                aria-label="Toggle theme"
+              >
+                {resolvedDark ? <SunIcon className="ico" /> : <MoonIcon className="ico" />}
+              </button>
+              <NotificationBell onAction={onInboxAction} />
+              <button className="s-join-pill" onClick={createRoom}>
+                <PlusIcon className="ico" />
+                Create new room
+              </button>
+            </div>
+          </header>
+        )}
         {creatingRoom && props.config && (
           <NewRoomDialog
             config={props.config}
