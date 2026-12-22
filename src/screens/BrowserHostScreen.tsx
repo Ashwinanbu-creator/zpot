@@ -1,3 +1,4 @@
+import { listenForShortcut } from '../lib/shortcuts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Track } from 'livekit-client'
 import { BrowserWorkspace, type OpenPdf } from '../components/BrowserWorkspace'
@@ -675,6 +676,12 @@ export function BrowserHostScreen({ room, config, startedAt }: {
       setNotice(err instanceof Error ? err.message : 'Recording could not start.')
     }
   }
+
+  useEffect(() => listenForShortcut('KeyV', () => {
+    if (recorderState === 'idle') void startRecording()
+    else void stopRecording()
+  }))
+  useEffect(() => listenForShortcut('KeyC', () => saveClipRef.current(1)), [])
 
   // A class that ends while recording must still leave a playable file.
   useEffect(() => {

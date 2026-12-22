@@ -255,16 +255,16 @@ export const MonitorIcon = lucide(['M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2
 
 // Lucide (ISC): bell, circle-dot, user, info
 export const BellIcon = lucide(['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'])
-export const RecordDotIcon = lucide(['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z'])
+export const RecordDotIcon = lucide(['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'])
 export const UserIcon = lucide(['M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'])
 export const InfoIcon = lucide(['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 16v-4', 'M12 8h.01'])
 // Lucide (ISC): headphones
 export const HeadphonesIcon = lucide(['M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3'])
 export const AccessibilityIcon = lucide([
-  'M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
-  'M5 10h14',
-  'M12 10v5l-4 6',
-  'm12 15 4 6',
+  'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
+  'M12 8h.01',
+  'M7 10l5 1 5-1',
+  'M12 11v3l-3 4m3-4 3 4',
 ])
 // Lucide (ISC): bar-chart-3
 export const ChartIcon = lucide(['M3 3v18h18', 'M18 17V9', 'M13 17V5', 'M8 17v-3'])

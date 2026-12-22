@@ -1,3 +1,4 @@
+import { watchMeetingNetwork } from '../lib/networkStats'
 import { maskProfanity } from '../lib/profanity'
 import { savedChroma, savedToChoice } from '../lib/defaultBackground'
 import { chime, settingsStore } from '../lib/settings'
@@ -2173,6 +2174,11 @@ export function useBellRoom(config: BellConfig | null) {
       clearAttachmentCache(attachmentCacheRef.current)
     }
   }, [])
+
+  useEffect(() => {
+    const activeRoom = roomRef.current
+    if (status === 'connected' && activeRoom) return watchMeetingNetwork(activeRoom)
+  }, [status])
 
   return {
     status,

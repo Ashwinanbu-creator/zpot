@@ -1,3 +1,4 @@
+import { matchesShortcut } from '../lib/shortcuts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './shell.css'
 
@@ -102,6 +103,8 @@ function isWorkspacePage(page: ShellPage): page is WorkspacePage {
   return page === 'calendar' || page === 'tasks' || page === 'notes' || page === 'recordings'
 }
 
+const WORKSPACE_SHORTCUTS = { tasks: 'KeyY', notes: 'KeyN', recordings: 'KeyR' } as const
+
 const PANEL_PAGES: ShellPage[] = ['calendar', 'tasks', 'notes', 'recordings', 'settings', 'profile']
 const PANEL_TITLE: Record<PanelPage, string> = {
   calendar: 'Calendar',
@@ -201,6 +204,13 @@ export function AppShell(props: Props) {
   useEffect(() => {
     // Esc / Cmd+[ / mouse back button take you back too.
     const onKey = (e: KeyboardEvent) => {
+      for (const next of ['tasks', 'notes', 'recordings'] as const) {
+        if (!panel && matchesShortcut(e, WORKSPACE_SHORTCUTS[next])) {
+          e.preventDefault()
+          setPage(next)
+          return
+        }
+      }
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
       if (panel || page === 'home' || document.querySelector('[role="dialog"]:not(.s-workspace-window)')) return
       if ((e.key === 'Escape' && !typing) || ((e.metaKey || e.altKey) && (e.key === '[' || e.key === 'ArrowLeft'))) {
@@ -326,13 +336,9 @@ export function AppShell(props: Props) {
   return (
     <div className="shell">
       <aside className="s-sidebar">
-        <div className="s-brand">
-          <Logo />
-          <div>
-            <strong>Zpot</strong>
-            <small>Meet · Teach · Watch</small>
-          </div>
-        </div>
+        <button type="button" className="s-brand" aria-label="Zpot dashboard" onClick={() => setPage('home')}>
+          <Logo alt="" />
+        </button>
         <nav className="s-nav">
           {nav('home', 'Home', HomeIcon)}
           <div className="s-nav-group">Plan</div>
@@ -355,17 +361,7 @@ export function AppShell(props: Props) {
                 <small>{profile.email}</small>
               </span>
             </button>
-          ) : (
-            <>
-              <button
-                className="s-btn primary s-signup-btn"
-                onClick={() => props.onRequireProfile('Create an account to get started.', () => undefined)}
-              >
-                Sign up
-              </button>
-              <button className="s-btn ghost s-signup-btn" onClick={props.onSignIn}>Sign in</button>
-            </>
-          )}
+          ) : null}
         </div>
       </aside>
 
@@ -382,10 +378,17 @@ export function AppShell(props: Props) {
                 {resolvedDark ? <SunIcon className="ico" /> : <MoonIcon className="ico" />}
               </button>
               <NotificationBell onAction={onInboxAction} />
-              <button className="s-join-pill" onClick={createRoom}>
-                <PlusIcon className="ico" />
-                Create new room
-              </button>
+              {profile ? (
+                <button className="s-join-pill" onClick={createRoom}>
+                  <PlusIcon className="ico" />
+                  Create new room
+                </button>
+              ) : (
+                <>
+                  <button className="s-btn ghost" onClick={props.onSignIn}>Sign in</button>
+                  <button className="s-join-pill" onClick={() => props.onRequireProfile('', () => undefined)}>Sign up</button>
+                </>
+              )}
             </div>
           </header>
         )}
@@ -1245,7 +1248,7 @@ function SettingsPage({
         )}
         {section === 'accessibility' && <AccessibilitySettings />}
         {section === 'shortcuts' && <ShortcutSettings />}
-        {section === 'statistics' && <StatisticsSettings />}
+        {section === 'statistics' && <StatisticsSettings endpoint={config?.tokenEndpoint} version={version || __BELL_VERSION__} signedIn={!!profile} />}
 
         {section === 'calendar' && (profile ? <GoogleCalendarCard /> : <button className="s-btn" onClick={onSignIn}>Sign in to connect a calendar</button>)}
 
@@ -1328,8 +1331,10 @@ function SettingsPage({
             </div>
             <p className="s-hint">
               {counts.rooms} saved {counts.rooms === 1 ? 'room' : 'rooms'}
-              {config && <> · Server {config.tokenEndpoint}</>}
+
             </p>
+            <p className="s-hint">Web app · <a href="https://zpot-app.onrender.com/" target="_blank" rel="noreferrer">zpot-app.onrender.com</a></p>
+            {config && <p className="s-hint">Meeting API · {config.tokenEndpoint}</p>}
             <p className="s-hint">Tasks, notes, calendar and rooms are kept on this computer only.</p>
           </section>
         )}

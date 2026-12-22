@@ -4,6 +4,7 @@ import { chime, clockFormat, historyStore, settingsStore, useSettings, type Bell
 import { allZones, placeOfZone, systemZone } from '../lib/timeZones'
 import { notesStore, roomsStore, tasksStore, useStore } from '../lib/workspaceStore'
 import { isBrowser } from '../lib/platform'
+import { meetingNetworkStore } from '../lib/networkStats'
 import { backgroundSupported, processRawTrack, type RawEffect } from '../lib/background'
 import { sampleKeyColorFromTrack } from '../lib/chromaKey'
 import {
@@ -476,8 +477,14 @@ export function AccessibilitySettings() {
           </div>
         </div>
         <div className={`s-caption-sample size-${s.captionSize}`}>
-          <b>Anbu:</b> This is how captions will look.
+          {s.captionSpeakerNames && <b>Speaker </b>}This is how captions will look.
         </div>
+        <PrefToggle title="High-contrast captions" hint="Use white text on a black caption bar." on={s.captionContrast} onToggle={() => set({ captionContrast: !s.captionContrast })} />
+        <PrefToggle title="Show speaker names" hint="Identify who is speaking in live captions." on={s.captionSpeakerNames} onToggle={() => set({ captionSpeakerNames: !s.captionSpeakerNames })} />
+      </section>
+      <section className="s-card s-prefs">
+        <div className="s-prefs-head"><h2>Keyboard navigation</h2></div>
+        <PrefToggle title="Stronger focus outline" hint="Make the selected control easier to see when using the keyboard." on={s.strongerFocus} onToggle={() => set({ strongerFocus: !s.strongerFocus })} />
       </section>
       <section className="s-card s-prefs">
         <div className="s-prefs-head">
@@ -528,8 +535,19 @@ const SHORTCUTS: { group: string; rows: [string[], string][] }[] = [
     ],
   },
   {
-    group: 'In a class (desktop)',
+    group: 'Dashboard',
     rows: [
+      [['Alt', 'Shift', 'N'], 'Open Notes'],
+      [['Alt', 'Shift', 'Y'], 'Open Tasks'],
+      [['Alt', 'Shift', 'R'], 'Open Recordings'],
+      [['Enter'], 'Add a task from the new task field'],
+    ],
+  },
+  {
+    group: 'While hosting a class',
+    rows: [
+      [['Alt', 'Shift', 'V'], 'Start or stop recording'],
+      [['Alt', 'Shift', 'C'], 'Save the last minute as a clip'],
       [['F8'], 'Save the last minute as a clip'],
       [[mod, '2 … 9'], 'Save the last 2–9 minutes as a clip'],
     ],
@@ -575,17 +593,73 @@ const fmtDur = (ms: number) => {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`
 }
 
-export function StatisticsSettings() {
+function NetworkStatistics({ endpoint, version }: { endpoint?: string; version: string }) {
+  const meeting = useStore(meetingNetworkStore)
+  const [checking, setChecking] = useState(false)
+  const [apiLatency, setApiLatency] = useState<string>('Run a check')
+  const connection = (navigator as Navigator & {
+    connection?: { downlink?: number; effectiveType?: string; type?: string }
+  }).connection
+  const bitrate = (bps: number | null | undefined) => bps == null ? 'Unavailable' : `${(bps / 1000).toFixed(0)} kbps`
+  const rows = [
+    ['Meeting round-trip latency', meeting?.latencyMs == null ? 'Unavailable' : `${Math.round(meeting.latencyMs)} ms`],
+    ['Media bandwidth', meeting ? `↑ ${bitrate(meeting.sentBps)} · ↓ ${bitrate(meeting.receivedBps)}` : 'Unavailable'],
+    ['Estimated media send capacity', bitrate(meeting?.availableSendBps)],
+    ['Browser downlink estimate', connection?.downlink == null ? 'Unavailable' : `${connection.downlink} Mbps`],
+    ['Network type', connection?.type || (connection?.effectiveType ? `${connection.effectiveType.toUpperCase()} performance class` : 'Unavailable')],
+    ['Media connection', meeting?.connection ?? 'Unavailable'],
+    ['Data center region', meeting?.region ?? 'Unavailable'],
+    ['Media encryption cipher', meeting?.cipher ?? 'Unavailable'],
+    ['App version', version],
+  ]
+
+  async function checkApi() {
+    if (!endpoint || checking) return
+    setChecking(true)
+    const start = performance.now()
+    try {
+      const result = await fetch(`${endpoint.replace(/\/$/, '')}/health`, { cache: 'no-store', signal: AbortSignal.timeout(45000) })
+      if (!result.ok || !(await result.json()).ok) throw new Error('Unavailable')
+      setApiLatency(`${Math.round(performance.now() - start)} ms`)
+    } catch {
+      setApiLatency('Meeting API did not respond')
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  return (
+    <section className="s-card s-prefs">
+      <div className="s-prefs-head">
+        <h2>Network</h2>
+        <p className="s-hint">{meeting ? `Most recent meeting sample · ${new Date(meeting.sampledAt).toLocaleString()}` : 'Join a session to collect WebRTC statistics.'}</p>
+      </div>
+      {rows.map(([label, value]) => (
+        <div key={label} className="s-pref-row"><strong>{label}</strong><span>{value}</span></div>
+      ))}
+      <div className="s-pref-row">
+        <div><strong>Meeting API response time</strong><small>Includes any server startup delay.</small></div>
+        <div className="s-row">
+          <span role="status">{apiLatency}</span>
+          <button className="s-btn sm" disabled={checking || !endpoint} onClick={() => void checkApi()}>{checking ? 'Checking…' : 'Check connection'}</button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export function StatisticsSettings({ endpoint, version, signedIn }: { endpoint?: string; version: string; signedIn: boolean }) {
   const history = useStore(historyStore)
   const tasks = useStore(tasksStore)
   const notes = useStore(notesStore)
   const rooms = useStore(roomsStore)
   const [recs, setRecs] = useState<{ n: number; bytes: number } | null>(null)
   useEffect(() => {
+    if (!signedIn) return
     window.bell.recording.list?.()
       .then((r) => setRecs({ n: r.items.length, bytes: r.items.reduce((a, x) => a + x.bytes, 0) }))
       .catch(() => setRecs(null))
-  }, [])
+  }, [signedIn])
 
   const stats = useMemo(() => {
     const weekAgo = Date.now() - 7 * 864e5
@@ -612,6 +686,7 @@ export function StatisticsSettings() {
   ]
   return (
     <>
+      <NetworkStatistics endpoint={endpoint} version={version} />
       <div className="s-stat-grid">
         {tiles.map(([k, v]) => (
           <div key={k} className="s-stat">

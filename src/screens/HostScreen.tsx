@@ -1,3 +1,4 @@
+import { listenForShortcut } from '../lib/shortcuts'
 import { savedToChoice } from '../lib/defaultBackground'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -800,6 +801,9 @@ export function HostScreen({ room, config, startedAt }: Props) {
       setRecorderState('recording')
     }
   }
+
+  useEffect(() => listenForShortcut('KeyV', toggleRecording), [recorderState, startRecording, stopRecording])
+  useEffect(() => listenForShortcut('KeyC', () => saveClip.current(1)), [])
 
   /* ---------------- pausing the class ---------------- */
 

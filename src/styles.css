@@ -4907,6 +4907,13 @@ html[data-caption-size='md'] .captions { font-size: 16px; }
 html[data-caption-size='lg'] .captions { font-size: 20px; }
 html[data-caption-size='xl'] .captions { font-size: 26px; }
 html[data-caption-size] .captions .caption-text { font-size: 1em; }
+html.caption-high-contrast .captions { background: #000; color: #fff; }
+html.caption-high-contrast .captions :is(.caption-text, .caption-who) { color: #fff; }
+html.caption-hide-speaker .captions .caption-who { display: none; }
+html.strong-focus :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--s-accent-text, #315eff);
+  outline-offset: 2px;
+}
 
 /* Settings → Accessibility: reduce motion */
 html.reduce-motion *,

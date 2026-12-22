@@ -12,6 +12,9 @@ export type BellSettings = {
   joinSound: boolean
   chatSound: boolean
   captionSize: 'sm' | 'md' | 'lg' | 'xl'
+  captionContrast: boolean
+  captionSpeakerNames: boolean
+  strongerFocus: boolean
   reduceMotion: boolean
   /** full: normal. reduced: gentler. off: no animation at all, hover only changes colour. */
   motion: 'full' | 'reduced' | 'off'
@@ -30,6 +33,9 @@ export const DEFAULT_SETTINGS: BellSettings = {
   joinSound: true,
   chatSound: false,
   captionSize: 'md',
+  captionContrast: false,
+  captionSpeakerNames: true,
+  strongerFocus: false,
   reduceMotion: false,
   motion: 'full',
   timeZone: '',
@@ -55,6 +61,9 @@ export function applyDocumentSettings() {
     const s = settingsStore.get()
     const root = document.documentElement
     root.dataset.captionSize = s.captionSize
+    root.classList.toggle('caption-high-contrast', s.captionContrast)
+    root.classList.toggle('caption-hide-speaker', !s.captionSpeakerNames)
+    root.classList.toggle('strong-focus', s.strongerFocus)
     const motion = s.motion === 'full' && s.reduceMotion ? 'reduced' : s.motion
     root.classList.toggle('reduce-motion', motion !== 'full')
     root.classList.toggle('motion-off', motion === 'off')

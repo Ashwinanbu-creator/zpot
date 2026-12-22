@@ -3,16 +3,16 @@
   <g transform="translate(14 28.941) scale(1.36271)">
   <defs>
     <linearGradient id="zp-top" gradientUnits="userSpaceOnUse" x1="0.000" y1="0" x2="42.612" y2="0">
-      <stop offset="0" stop-color="#4a8ef8"/><stop offset="0.45" stop-color="#4a8ef7"/><stop offset="0.75" stop-color="#559bf7"/><stop offset="1" stop-color="#5ea6f9"/>
+      <stop offset="0" stop-color="#0056f5"/><stop offset="0.45" stop-color="#0067ff"/><stop offset="0.75" stop-color="#0076ff"/><stop offset="1" stop-color="#0085ef"/>
     </linearGradient>
     <linearGradient id="zp-diag" gradientUnits="userSpaceOnUse" x1="1.322" y1="0" x2="40.864" y2="0">
-      <stop offset="0" stop-color="#4a8ef6"/><stop offset="1" stop-color="#275ab8"/>
+      <stop offset="0" stop-color="#005bea"/><stop offset="1" stop-color="#00349b"/>
     </linearGradient>
     <linearGradient id="zp-bottom" gradientUnits="userSpaceOnUse" x1="0.000" y1="0" x2="42.612" y2="0">
-      <stop offset="0" stop-color="#5ea6f9"/><stop offset="1" stop-color="#4a8ef8"/>
+      <stop offset="0" stop-color="#0085ef"/><stop offset="1" stop-color="#0056f5"/>
     </linearGradient>
     <linearGradient id="zp-cam" gradientUnits="userSpaceOnUse" x1="42.612" y1="0" x2="52.836" y2="0">
-      <stop offset="0" stop-color="#2d63c4"/><stop offset="1" stop-color="#5ea6f9"/>
+      <stop offset="0" stop-color="#003fb9"/><stop offset="1" stop-color="#0085ef"/>
     </linearGradient>
   </defs>
   <path fill="url(#zp-diag)" d="M 40.864 8.050 L 13.716 24.118 L 1.322 23.104 L 27.113 8.050 Z"/>
