@@ -126,9 +126,9 @@ html[data-platform='mac'] .s-sidebar {
   -webkit-app-region: drag;
 }
 .s-brand img {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
 }
 .s-brand strong {
   font-size: 17px;
@@ -1776,12 +1776,15 @@ html[data-theme='light'] {
 .shell:not(.is-panel) .s-sidebar {
   width: 88px;
   min-width: 88px;
-  padding: 44px 8px 12px;
+  padding: 28px 8px 12px;
   background: var(--s-sidebar);
   border-right: 0;
   align-items: stretch;
 }
-.s-sidebar .s-brand { flex-direction: column; gap: 4px; padding: 0 0 14px; justify-content: center; text-align: center; }
+/* Keep Home aligned while reserving space for native window controls. */
+html[data-platform='mac'] .shell:not(.is-panel) .s-sidebar { padding-top: 36px; }
+.s-sidebar .s-brand { flex-direction: column; gap: 4px; padding: 0 0 20px; justify-content: center; text-align: center; }
+html[data-platform='mac'] .s-sidebar .s-brand { padding-bottom: 12px; }
 .s-sidebar .s-brand > div { display: none; }
 .s-sidebar .s-nav-group { display: none; }
 .s-sidebar .s-nav { gap: clamp(10px, 2vh, 22px); }
