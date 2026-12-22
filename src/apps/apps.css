@@ -110,6 +110,12 @@
   padding: 0 8px;
   background: var(--s-surface-2);
 }
+.a-quick .a-quick-opts :is(.s-input, .s-select, .s-btn),
+.s-seg.task-filters,
+.s-seg.task-filters button,
+.task-filters::before {
+  border-radius: 999px;
+}
 
 .a-toolbar {
   display: flex;
@@ -128,7 +134,6 @@
   inset: 3px auto 3px 0;
   width: var(--tab-width);
   transform: translateX(var(--tab-x));
-  border-radius: var(--s-r-sm);
   background: var(--s-surface);
   box-shadow: var(--s-shadow);
   pointer-events: none;
