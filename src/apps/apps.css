@@ -82,6 +82,9 @@
   color: var(--s-mute);
   flex: 0 0 auto;
 }
+.a-quick .a-quick-input:focus-visible {
+  outline: none;
+}
 .a-quick-input {
   flex: 1;
   min-width: 180px;
@@ -114,6 +117,37 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+.task-filters {
+  position: relative;
+  isolation: isolate;
+}
+.task-filters::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 0;
+  width: var(--tab-width);
+  transform: translateX(var(--tab-x));
+  border-radius: var(--s-r-sm);
+  background: var(--s-surface);
+  box-shadow: var(--s-shadow);
+  pointer-events: none;
+  z-index: -1;
+}
+.s-seg.task-filters button.on {
+  background: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .task-filters::before {
+    transition: transform 230ms cubic-bezier(.2,.75,.25,1), width 230ms ease;
+  }
+  html:not(.reduce-motion) .task-filters button { transition: color 150ms ease; }
+  html:not(.reduce-motion) .a-task-card { animation: task-reveal 180ms ease-out; }
+}
+@keyframes task-reveal {
+  from { opacity: .55; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .a-seg-count {
   margin-left: 6px;

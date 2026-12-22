@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import './apps.css'
 import { addTask, removeTask, tasksStore, updateTask, useStore, ymd, type Task } from '../lib/workspaceStore'
 import { CalendarIcon, CheckIcon, EditIcon, PlusIcon, TasksIcon, TrashIcon, VideoIcon } from '../components/Icons'
@@ -48,6 +48,19 @@ export function TasksPage() {
   const tasks = useStore(tasksStore)
   const today = ymd()
   const [filter, setFilter] = useState<Filter>('all')
+  const tabs = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const bar = tabs.current!
+    const active = bar.querySelector<HTMLButtonElement>('[aria-selected="true"]')!
+    const align = () => {
+      bar.style.setProperty('--tab-x', active.offsetLeft + 'px')
+      bar.style.setProperty('--tab-width', active.offsetWidth + 'px')
+    }
+    align()
+    const observer = new ResizeObserver(align)
+    bar.querySelectorAll('button').forEach(button => observer.observe(button))
+    return () => observer.disconnect()
+  }, [filter])
   const [title, setTitle] = useState('')
   const [due, setDue] = useState('')
   const [priority, setPriority] = useState<Task['priority']>('normal')
@@ -166,7 +179,7 @@ export function TasksPage() {
       </form>
 
       <div className="a-toolbar">
-        <div className="s-seg" role="tablist" aria-label="Filter tasks">
+        <div ref={tabs} className="s-seg task-filters" role="tablist" aria-label="Filter tasks">
           {FILTERS.map((f) => (
             <button
               key={f.id}
@@ -197,7 +210,7 @@ export function TasksPage() {
         )}
       </div>
 
-      <div className="s-card a-task-card">
+      <div key={filter} className="s-card a-task-card">
         {visible.length === 0 ? (
           <div className="s-empty">
             <TasksIcon className="ico" />
