@@ -329,6 +329,13 @@ const browserRecording = {
 // Only public settings belong here. Host passwords and LiveKit API secrets
 // must never be included in the website or its build environment.
 if (isBrowser) {
+  const endpoint = import.meta.env.VITE_ZPOT_API_ORIGIN || window.location.origin
+  // A static dashboard can render immediately while the free API wakes up.
+  // Run once per page load, including when React remounts in development.
+  if (endpoint !== window.location.origin && endpoint.startsWith('https://')) {
+    void fetch(new URL('/health', endpoint), { cache: 'no-store', credentials: 'omit' })
+      .catch(() => undefined)
+  }
   document.documentElement.classList.add('browser')
 
   /**
@@ -404,7 +411,6 @@ if (isBrowser) {
   window.bell = {
     platform: 'web',
     async getConfig(): Promise<BellConfig> {
-      const endpoint = window.location.origin
       const url = new URL(endpoint)
       if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
         throw new Error('The BELL meeting server needs a secure HTTPS address.')

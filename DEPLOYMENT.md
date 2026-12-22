@@ -12,6 +12,13 @@ when running npm run dev. Use separate browser profiles for host and guest.
 
 ## Production
 
+For a free static dashboard, publish dist-web from npm run build:web with
+VITE_ZPOT_API_ORIGIN set to the public HTTPS web service origin. Leave it unset
+on the combined service. Keep LiveKit credentials exclusively on the API.
+The static site sends one background health request when opened. Calls can
+still take longer to start when the API has been idle. Meeting links use
+the root page with a code query parameter.
+
 The Render blueprint uses a free Singapore instance. Configure LIVEKIT_PUBLIC_URL (wss),
 LIVEKIT_API_KEY and LIVEKIT_API_SECRET from the same project. Keep the same signing
 credentials to preserve reusable room ownership. Hosting is open by default.
