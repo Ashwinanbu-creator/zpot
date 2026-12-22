@@ -175,7 +175,7 @@ export function Lobby({
     lookupRef.current = controller
     setChecking(true)
     const timer = window.setTimeout(async () => {
-      const found = await lookupMeeting(config.tokenEndpoint, code, controller.signal)
+      const found = await lookupMeeting(config.tokenEndpoint, code, controller.signal, 'preview')
       // A real class: they are about to join it, so start opening the way.
       if (found) warmMediaServer(found.url)
       if (!controller.signal.aborted) {
@@ -183,7 +183,7 @@ export function Lobby({
         setIsRoomPreview(Boolean(found?.meetingRoom))
         setChecking(false)
       }
-    }, 250)
+    }, code.length === 6 ? 80 : 0)
 
     return () => {
       window.clearTimeout(timer)

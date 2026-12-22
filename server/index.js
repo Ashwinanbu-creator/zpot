@@ -910,14 +910,18 @@ async function handleJoin(body, res) {
   })
 }
 
-async function handleLookup(code, res) {
+async function handleLookup(code, res, preview) {
   const meeting = await findMeeting(normaliseCode(code))
   if (!meeting || meeting.closed) return send(res, 404, { error: 'No meeting with that code.' })
-  // The code is itself the secret, so no auth here — but only the class name
-  // comes back, never the roster.
-  // The media server's address rides along — it is in every token response
-  // anyway — so a participant's connection can be warmed before they press
-  // Join. See src/lib/warmMediaServer.ts.
+  // Code entry only needs metadata. Saved rooms also request a live headcount.
+  const summary = {
+    code: meeting.code,
+    className: meeting.className,
+    url: PUBLIC_LIVEKIT_URL,
+    mode: normaliseMode(meeting.mode),
+    meetingRoom: isRoomCode(meeting.code),
+  }
+  if (preview) return send(res, 200, summary)
   // `live`: somebody is in the room right now (for a room, that means the host
   // has started a meeting there). Only a count, never who.
   let live = false
@@ -933,11 +937,7 @@ async function handleLookup(code, res) {
     /* LiveKit did not answer; report not live rather than fail the lookup. */
   }
   return send(res, 200, {
-    code: meeting.code,
-    className: meeting.className,
-    url: PUBLIC_LIVEKIT_URL,
-    mode: normaliseMode(meeting.mode),
-    meetingRoom: isRoomCode(meeting.code),
+    ...summary,
     live,
     people,
   })
@@ -1339,7 +1339,8 @@ async function handleRequest(req, res) {
 
   if (req.method === 'GET' && url.startsWith('/meetings/')) {
     if (!allow(req, 'lookup')) return tooMany(res)
-    return await handleLookup(url.slice('/meetings/'.length).split('?')[0], res)
+    const [code, query] = url.slice('/meetings/'.length).split('?')
+    return await handleLookup(code, res, new URLSearchParams(query).get('preview') === '1')
   }
 
   // The website itself, out of dist-web.

@@ -890,13 +890,13 @@ function JoinPage({ config, connecting, onJoin }: Props) {
     const ctl = new AbortController()
     setChecking(true)
     const t = window.setTimeout(async () => {
-      const hit = await lookupMeeting(config.tokenEndpoint, code, ctl.signal)
+      const hit = await lookupMeeting(config.tokenEndpoint, code, ctl.signal, 'preview')
       if (hit) warmMediaServer(hit.url)
       if (!ctl.signal.aborted) {
         setFound(hit)
         setChecking(false)
       }
-    }, 250)
+    }, code.length === 6 ? 80 : 0)
     return () => {
       window.clearTimeout(t)
       ctl.abort()

@@ -89,9 +89,11 @@ export async function lookupMeeting(
   base: string,
   code: string,
   signal?: AbortSignal,
+  detail: 'presence' | 'preview' = 'presence',
 ): Promise<{ code: string; className: string; url?: string; meetingRoom?: boolean; mode?: SessionMode; live?: boolean; people?: number } | null> {
   try {
-    const res = await fetch(`${base}/meetings/${encodeURIComponent(code)}`, { signal })
+    const query = detail === 'preview' ? '?preview=1' : ''
+    const res = await fetch(`${base}/meetings/${encodeURIComponent(code)}${query}`, { signal })
     if (!res.ok) return null
     // `url` is the media server, so the lobby can start warming the connection
     // while the person is still reading the class name. See warmMediaServer.
