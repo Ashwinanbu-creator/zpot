@@ -90,6 +90,8 @@ wait_for_port() {
 export LIVEKIT_API_KEY=devkey
 export LIVEKIT_API_SECRET=secret
 export LIVEKIT_PUBLIC_URL="ws://localhost:7880"
+export BELL_LIVEKIT_URL="$LIVEKIT_PUBLIC_URL"
+export BELL_TOKEN_ENDPOINT="http://localhost:8787"
 export BELL_HOST_KEY="${BELL_HOST_KEY:-letmein}"
 export PORT=8787
 
