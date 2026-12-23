@@ -1,3 +1,4 @@
+import { inviteText } from '../lib/invite'
 import { matchesShortcut } from '../lib/shortcuts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './shell.css'
@@ -707,8 +708,10 @@ function RoomsCard({
     onJoin({ kind: 'host', mode: room.mode, className: room.name, code: room.code })
   }
   const copy = (room: SavedRoom) => {
-    void navigator.clipboard?.writeText(prettyCode(room.code)).catch(() => undefined)
-    flash(`Copied ${prettyCode(room.code)}. People join with it any time.`)
+    if (!navigator.clipboard) return flash('Clipboard unavailable.')
+    void navigator.clipboard.writeText(inviteText(room.code, room.name))
+      .then(() => flash('Invite copied with code and link.'))
+      .catch(() => flash('Could not copy the invite.'))
   }
 
   return (
@@ -1432,10 +1435,10 @@ function RoomHero(props: Props & { flash: (m: string) => void; onAllRooms: () =>
   }
   const copy = () => {
     if (!room) return
-    void navigator.clipboard
-      ?.writeText(`Join "${room.name}" on Zpot with code ${prettyCode(room.code)}`)
-      .catch(() => undefined)
-    flash('Invite copied.')
+    if (!navigator.clipboard) return flash('Clipboard unavailable.')
+    void navigator.clipboard.writeText(inviteText(room.code, room.name))
+      .then(() => flash('Invite copied with code and link.'))
+      .catch(() => flash('Could not copy the invite.'))
   }
 
   return (

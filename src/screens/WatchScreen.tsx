@@ -1,3 +1,4 @@
+import { inviteText } from '../lib/invite'
 import { WaitingGame } from '../games/WaitingGame'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -423,9 +424,7 @@ export function WatchScreen({ room, startedAt, onLeave }: Props) {
           className="call-chip"
           title="Copy the invite"
           onClick={() =>
-            void navigator.clipboard?.writeText(
-              `Join my Zpot watch party "${room.className}" with code ${room.code.length === 8 ? `${room.code.slice(0, 4)}-${room.code.slice(4)}` : room.code}`,
-            )
+            void navigator.clipboard?.writeText(inviteText(room.code, room.className)).catch(() => undefined)
           }
         >
           {room.code.length === 8 ? `${room.code.slice(0, 4)}-${room.code.slice(4)}` : room.code}

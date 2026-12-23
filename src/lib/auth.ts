@@ -69,24 +69,50 @@ export async function accountToken() {
   return user.getIdToken()
 }
 
+export class VerificationNeeded extends Error {}
+
+const nextSend = new Map<string, number>()
+
+async function sendVerification(user: User) {
+  const seconds = Math.ceil(((nextSend.get(user.uid) ?? 0) - Date.now()) / 1000)
+  if (seconds > 0) throw new VerificationNeeded(`Check your inbox and spam folder. You can resend in ${seconds}s.`)
+  try {
+    await sendEmailVerification(user)
+    nextSend.set(user.uid, Date.now() + 60_000)
+  } catch (error) {
+    const code = (error as { code?: string }).code
+    const reason = code === 'auth/too-many-requests' || code === 'auth/quota-exceeded'
+      ? 'Firebase has limited email requests. Try again later.'
+      : code === 'auth/network-request-failed'
+        ? 'Check your connection and try again.'
+        : 'Use Resend verification email to try again.'
+    throw new VerificationNeeded(`Could not confirm sending the verification email. ${reason}`)
+  }
+}
+
 export async function registerAccount(name: string, email: string, password: string) {
   const { user } = await createUserWithEmailAndPassword(auth, email, password)
   try {
-    await updateProfile(user, { displayName: name })
-    await sendEmailVerification(user)
+    // A display-name update failure must not block the verification email.
+    const profileSaved = updateProfile(user, { displayName: name }).then(() => true, () => false)
+    await sendVerification(user)
+    return await profileSaved
   } finally {
     await signOut(auth)
   }
 }
 
-export async function signIntoAccount(email: string, password: string) {
+export async function signIntoAccount(email: string, password: string, resend = false) {
   const { user } = await signInWithEmailAndPassword(auth, email, password)
   if (!user.emailVerified) {
     try {
       await reload(user)
       if (!user.emailVerified) {
-        await sendEmailVerification(user)
-        throw new Error('Verify your email using the link we sent, then sign in again.')
+        if (resend) {
+          await sendVerification(user)
+          throw new VerificationNeeded('Verification requested. Check your inbox and spam folder, then sign in.')
+        }
+        throw new VerificationNeeded('Verify your email before signing in. Check your inbox and spam folder or request another link.')
       }
     } finally {
       if (!user.emailVerified) await signOut(auth)

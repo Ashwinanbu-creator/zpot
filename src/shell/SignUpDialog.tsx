@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Logo } from '../components/Logo'
 import { ArrowRightIcon } from '../components/Icons'
-import { accountError, registerAccount, resetAccountPassword, signIntoAccount } from '../lib/auth'
+import { VerificationNeeded, accountError, registerAccount, resetAccountPassword, signIntoAccount } from '../lib/auth'
 import type { Profile } from '../types'
 
 type Mode = 'sign-in' | 'sign-up' | 'reset'
@@ -59,21 +59,25 @@ export function SignUpDialog({
       return
     }
 
+    const resend = (event.nativeEvent as SubmitEvent).submitter?.id === 'resend-verification'
     setBusy(true)
     try {
       if (mode === 'sign-up') {
-        await registerAccount(name.trim(), address, password)
+        const saved = await registerAccount(name.trim(), address, password)
         changeMode('sign-in')
-        setNotice('Check your inbox to verify your email, then sign in.')
+        setNotice((saved ? '' : 'Your display name could not be saved. ') + 'Check your inbox and spam folder for the verification link, then sign in.')
       } else if (mode === 'reset') {
         await resetAccountPassword(address)
         changeMode('sign-in')
         setNotice('If this email has an account, a password reset link is on its way.')
       } else {
-        onSaved(await signIntoAccount(address, password))
+        onSaved(await signIntoAccount(address, password, resend))
       }
     } catch (error) {
-      if (mode === 'reset' && (error as { code?: string }).code === 'auth/user-not-found') {
+      if (error instanceof VerificationNeeded) {
+        changeMode('sign-in')
+        setNotice(error.message)
+      } else if (mode === 'reset' && (error as { code?: string }).code === 'auth/user-not-found') {
         changeMode('sign-in')
         setNotice('If this email has an account, a password reset link is on its way.')
       } else {
@@ -118,6 +122,11 @@ export function SignUpDialog({
             {busy ? 'Please wait…' : mode === 'reset' ? 'Send reset link' : title}
           </button>
         </div>
+        {mode === 'sign-in' && (
+          <button id="resend-verification" type="submit" className="s-btn ghost sm" disabled={busy}>
+            Resend verification email
+          </button>
+        )}
         <div className="s-row">
           <button type="button" className="s-btn ghost sm" onClick={() => changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')} disabled={busy}>
             {mode === 'sign-in' ? 'Create an account' : mode === 'sign-up' ? 'Already have an account?' : 'Back to sign in'}

@@ -1,8 +1,8 @@
+import { inviteText } from '../lib/invite'
 import { ThemeToggle } from './ThemeToggle'
 import { useEffect, useState } from 'react'
 import { Logo } from './Logo'
 import { PeopleIcon, SidebarIcon } from './Icons'
-import { isBrowser } from '../lib/platform'
 import type { Role } from '../types'
 import type { RoomStatus } from '../hooks/useBellRoom'
 
@@ -83,11 +83,7 @@ export function TopBar({
 
   async function copy() {
     try {
-      const link = new URL(window.location.href)
-      link.search = ''
-      link.hash = ''
-      link.searchParams.set('code', code)
-      await navigator.clipboard.writeText(isBrowser ? link.href : code)
+      await navigator.clipboard.writeText(inviteText(code))
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1600)
     } catch {
@@ -112,10 +108,10 @@ export function TopBar({
       </div>
 
       {/* The host reads this out; everyone else may need to pass it on. */}
-      <button className="codechip" onClick={copy} title={isBrowser ? 'Copy the meeting link' : 'Copy the meeting code'}>
+      <button className="codechip" onClick={copy} title="Copy invite">
         <span className="codechip-label">Code</span>
         <b>{pretty}</b>
-        <span className="codechip-hint">{copied ? 'Copied' : isBrowser ? 'Copy link' : 'Copy'}</span>
+        <span className="codechip-hint">{copied ? 'Copied' : 'Copy invite'}</span>
       </button>
 
       <span className={`chip role${role === 'host' ? ' host' : ''}`}>

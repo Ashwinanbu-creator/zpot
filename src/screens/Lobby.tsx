@@ -1,3 +1,4 @@
+import { inviteText } from '../lib/invite'
 import { useEffect, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { UpdateBanner } from '../components/UpdateBanner'
@@ -243,7 +244,7 @@ export function Lobby({
   }
 
   function copyRoom(room: SavedRoom) {
-    void navigator.clipboard?.writeText(prettyRoom(room.code)).catch(() => undefined)
+    void navigator.clipboard?.writeText(inviteText(room.code, room.name)).catch(() => undefined)
     setRoomMessage(`Copied ${prettyRoom(room.code)} — students join with it under “Join a class”.`)
   }
 

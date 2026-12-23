@@ -1,3 +1,4 @@
+import { inviteText } from '../lib/invite'
 import { WaitingGame } from '../games/WaitingGame'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
@@ -222,9 +223,7 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
   void setConfirmEnd
 
   const copyInvite = () => {
-    const code = room.code.length === 8 ? `${room.code.slice(0, 4)}-${room.code.slice(4)}` : room.code
-    void navigator.clipboard
-      ?.writeText(`Join my Zpot meeting "${room.className}" with code ${code}`)
+    void navigator.clipboard?.writeText(inviteText(room.code, room.className))
       .then(() => {
         setCopied(true)
         window.setTimeout(() => setCopied(false), 1800)
