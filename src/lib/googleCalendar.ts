@@ -8,10 +8,12 @@
  *   the description; edits and deletes follow. Changes made in Google to a
  *   copied event come back into Zpot on the next pull.
  *
- * Sign-in: in the browser build, Google Identity Services (needs an OAuth
- * "Web application" client whose JavaScript origin is the site). In the
- * desktop app, a loopback sign-in in the main process (an OAuth "Desktop app"
- * client), see electron/main.ts.
+ * Sign-in is one click with Zpot's own OAuth clients, baked in at build time
+ * (see GOOGLE_CALENDAR.md): in the browser build, Google Identity Services with
+ * the "Web application" client from VITE_GOOGLE_CLIENT_ID; in the desktop app,
+ * a loopback + PKCE sign-in in the main process with the "Desktop app" client
+ * from package.json, see electron/main.ts. Users never paste a client ID; the
+ * clientId/clientSecret settings are only an advanced override.
  */
 import { useSyncExternalStore } from 'react'
 import {
@@ -25,10 +27,19 @@ import {
 } from './workspaceStore'
 
 const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+// openid + email name the account; calendar.events alone cannot read calendars/primary.
+const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+const SCOPE = `openid email ${CAL_SCOPE}`
+/** Google lets people untick individual permissions on its consent screen. */
+const NO_CAL = 'Zpot needs the calendar permission. Connect again and leave "View and edit events on all your calendars" ticked.'
+
+/** Zpot's own "Web application" client for this site, baked into the web build. */
+const BUILT_IN_WEB_CLIENT_ID = ((import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || '').trim()
 
 export type GoogleSettings = {
+  /** Advanced override only; empty means Zpot's built-in client. */
   clientId: string
+  /** Advanced override only (desktop clients). */
   clientSecret: string
   connected: boolean
   account: string
@@ -46,7 +57,7 @@ export type GoogleAccountState = {
   lastSync: number
 }
 const DEFAULTS: GoogleSettings = {
-  clientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || '',
+  clientId: '',
   clientSecret: '',
   connected: false,
   account: '',
@@ -65,10 +76,56 @@ export const googleEvents = persisted<CalendarEvent[]>('bell3.google.events', []
 
 const patch = (p: Partial<GoogleSettings>) => googleSettings.set((g) => ({ ...g, ...p }))
 export const isDesktopGoogle = () => !!window.bell?.google
+const isClientId = (v: string) => /\.apps\.googleusercontent\.com$/.test(v)
+
+/** Whether Connect can work without the advanced fields. */
+export async function googleBuiltIn(): Promise<boolean> {
+  if (isDesktopGoogle()) return (await window.bell.google!.ready?.().catch(() => false)) ?? false
+  return isClientId(BUILT_IN_WEB_CLIENT_ID)
+}
+const webClientId = () => googleSettings.get().clientId.trim() || BUILT_IN_WEB_CLIENT_ID
+
+/** Browser: load Google's sign-in script early so the Connect click opens the popup straight away. */
+export function preloadGoogle() {
+  if (!isDesktopGoogle()) void loadGis().catch(() => undefined)
+}
 
 /* ---------------- tokens (one per account) ---------------- */
 
-const tokens = new Map<string, { value: string; expires: number }>()
+type Tok = { value: string; expires: number }
+const tokens = new Map<string, Tok>()
+
+/*
+ * A browser cannot refresh a token without a click, so keep the last one for
+ * the rest of its hour in this tab: a reload does not make you reconnect.
+ */
+// Per Zpot account, so switching accounts in a tab never reuses another's tokens.
+const tokKey = () => `zpot.google.tokens:${getWorkspaceAccount() ?? ''}`
+function saveTokens() {
+  if (isDesktopGoogle()) return
+  try {
+    sessionStorage.setItem(tokKey(), JSON.stringify([...tokens].filter(([, t]) => t.expires > Date.now())))
+  } catch {
+    /* storage off */
+  }
+}
+function loadTokens() {
+  if (isDesktopGoogle()) return
+  try {
+    const list = JSON.parse(sessionStorage.getItem(tokKey()) || '[]') as [string, Tok][]
+    for (const [email, t] of list) if (t && t.expires > Date.now() && !tokens.has(email)) tokens.set(email, t)
+  } catch {
+    /* ignore */
+  }
+}
+function setToken(email: string, t: Tok) {
+  tokens.set(email, t)
+  saveTokens()
+}
+function dropToken(email: string) {
+  tokens.delete(email)
+  saveTokens()
+}
 
 declare global {
   interface Window {
@@ -90,8 +147,8 @@ function loadGis(): Promise<void> {
 
 /** Browser: a Google popup. `hint` picks the account; `fresh` lets you choose another. */
 async function webToken(hint: string, fresh: boolean): Promise<{ value: string; expires: number }> {
-  const { clientId } = googleSettings.get()
-  if (!clientId) throw new Error('Add your Google client ID first.')
+  const clientId = webClientId()
+  if (!clientId) throw new Error('Google Calendar is not set up on this site yet.')
   await loadGis()
   return new Promise((resolve, reject) => {
     const client = window.google.accounts.oauth2.initTokenClient({
@@ -101,6 +158,7 @@ async function webToken(hint: string, fresh: boolean): Promise<{ value: string; 
       ...(hint ? { login_hint: hint } : {}),
       callback: (r: any) => {
         if (r.error || !r.access_token) reject(new Error(r.error_description || r.error || 'Google sign-in failed.'))
+        else if (!String(r.scope || '').includes(CAL_SCOPE)) reject(new Error(NO_CAL))
         else resolve({ value: r.access_token, expires: Date.now() + (Number(r.expires_in) - 60) * 1000 })
       },
       error_callback: (e: any) => reject(new Error(e?.message || 'Google sign-in was closed.')),
@@ -110,12 +168,13 @@ async function webToken(hint: string, fresh: boolean): Promise<{ value: string; 
 }
 
 async function accessToken(email: string): Promise<string> {
+  loadTokens()
   const t = tokens.get(email)
   if (t && t.expires > Date.now()) return t.value
   if (isDesktopGoogle()) {
     const r = await window.bell.google!.token(email)
     if (!r) throw new Error('Reconnect this Google account.')
-    tokens.set(email, { value: r.accessToken, expires: Date.now() + (r.expiresIn - 60) * 1000 })
+    setToken(email, { value: r.accessToken, expires: Date.now() + (r.expiresIn - 60) * 1000 })
     return r.accessToken
   }
   // A browser cannot refresh without a click: show Reconnect.
@@ -129,7 +188,7 @@ async function gapi(email: string, url: string, init: RequestInit = {}, retry = 
     headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json', ...(init.headers || {}) },
   })
   if (res.status === 401 && retry) {
-    tokens.delete(email)
+    dropToken(email)
     return gapi(email, url, init, false)
   }
   if (res.status === 204 || res.status === 410) return null
@@ -148,22 +207,22 @@ const setAccount = (email: string, p: Partial<GoogleAccountState>) =>
 export async function connectGoogle(hint = ''): Promise<void> {
   const account = getWorkspaceAccount()
   if (!account) throw new Error('Sign in to Zpot first.')
-  const { clientId, clientSecret } = googleSettings.get()
-  if (!/\.apps\.googleusercontent\.com$/.test(clientId.trim()))
-    throw new Error('That does not look like a client ID. It ends in .apps.googleusercontent.com')
-  let tok: { value: string; expires: number }
+  const override = googleSettings.get().clientId.trim()
+  if (override && !isClientId(override)) throw new Error('That does not look like a client ID. It ends in .apps.googleusercontent.com')
+  let tok: Tok
+  let email = ''
   if (isDesktopGoogle()) {
-    const t = await window.bell.google!.connect({ clientId: clientId.trim(), clientSecret: clientSecret.trim() })
+    const t = await window.bell.google!.connect(override ? { clientId: override, clientSecret: googleSettings.get().clientSecret.trim() } : {})
     tok = { value: t.accessToken, expires: Date.now() + (t.expiresIn - 60) * 1000 }
+    email = t.email || ''
   } else {
+    // No await before this: the popup must open inside the click.
     tok = await webToken(hint, !hint)
   }
-  const cal = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary', { headers: { authorization: `Bearer ${tok.value}` } })
-    .then((r) => r.json())
-    .catch(() => ({}))
+  if (!email) email = await accountEmail(tok.value)
   if (getWorkspaceAccount() !== account) return
-  const email: string = cal?.id || hint || 'Google account'
-  tokens.set(email, tok)
+  email = email || hint || 'Google account'
+  setToken(email, tok)
   const first = googleSettings.get().accounts.length === 0
   googleSettings.set((g) => {
     // A 3.0 save may hold one account with no address yet.
@@ -179,6 +238,20 @@ export async function connectGoogle(hint = ''): Promise<void> {
   }
 }
 
+/** Which Google account a token belongs to. */
+async function accountEmail(token: string): Promise<string> {
+  const headers = { authorization: `Bearer ${token}` }
+  const info = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers })
+    .then((r) => r.json())
+    .catch(() => ({}))
+  if (info?.email) return info.email
+  // The primary calendar's events list is titled with the account's address.
+  const list = await fetch(`${API}?maxResults=1`, { headers })
+    .then((r) => r.json())
+    .catch(() => ({}))
+  return typeof list?.summary === 'string' && list.summary.includes('@') ? list.summary : ''
+}
+
 /** One click when Google asks you to sign in again. */
 export const reconnectGoogle = (email: string) => connectGoogle(email)
 
@@ -188,7 +261,7 @@ export async function disconnectGoogle(email?: string) {
   const list = email ? [email] : googleSettings.get().accounts.map((a) => a.email)
   for (const e of list) {
     const t = tokens.get(e)?.value
-    tokens.delete(e)
+    dropToken(e)
     if (isDesktopGoogle()) await window.bell.google!.disconnect(e).catch(() => undefined)
     else if (t && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(t, () => undefined)
   }

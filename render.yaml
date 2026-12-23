@@ -27,3 +27,7 @@ services:
         sync: false
       - key: LIVEKIT_API_SECRET
         sync: false
+      # Zpot's Google OAuth "Web application" client ID (not secret), read by
+      # npm run build:web. Set it in the Render dashboard. See GOOGLE_CALENDAR.md.
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false

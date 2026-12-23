@@ -1833,10 +1833,35 @@ if (!gotLock) {
  * (safeStorage) in userData and never handed to the page — the page only ever
  * receives short-lived access tokens.
  * ------------------------------------------------------------------ */
-const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+// openid + email let us name the account without a Calendar-wide scope
+// (calendars.get on "primary" is refused with only calendar.events).
+const GOOGLE_SCOPE = 'openid email https://www.googleapis.com/auth/calendar.events'
 const googleFile = () => path.join(app.getPath('userData'), 'google-calendar.json')
-type GoogleAccount = { email: string; refresh: string }
-type GoogleSaved = { clientId: string; clientSecret: string; accounts: GoogleAccount[] }
+type GoogleClient = { clientId: string; clientSecret: string }
+/** Each account remembers the OAuth client that issued its refresh token. */
+type GoogleAccount = { email: string; refresh: string } & GoogleClient
+type GoogleSaved = { accounts: GoogleAccount[] }
+
+const isClientId = (v: string) => /\.apps\.googleusercontent\.com$/.test(v)
+
+/**
+ * Zpot's own "Desktop app" OAuth client, baked into the build so nobody has to
+ * make one. From the "googleCalendar" block in package.json (desktopClientId /
+ * desktopClientSecret; kept apart from "bell" so it never reaches the page), or ZPOT_GOOGLE_DESKTOP_CLIENT_ID / _SECRET in the
+ * environment for development. Google documents that an installed app's client
+ * secret is not confidential, and its token endpoint still requires it.
+ */
+function builtInGoogleClient(): GoogleClient | null {
+  let baked: { desktopClientId?: string; desktopClientSecret?: string } = {}
+  try {
+    baked = (require('../package.json') as { googleCalendar?: typeof baked }).googleCalendar ?? {}
+  } catch {
+    /* no package.json: env only */
+  }
+  const clientId = String(process.env.ZPOT_GOOGLE_DESKTOP_CLIENT_ID || baked.desktopClientId || '').trim()
+  const clientSecret = String(process.env.ZPOT_GOOGLE_DESKTOP_CLIENT_SECRET || baked.desktopClientSecret || '').trim()
+  return isClientId(clientId) ? { clientId, clientSecret } : null
+}
 
 /** Several Google accounts, each with its own refresh token (encrypted with the OS keychain). */
 function readGoogle(): GoogleSaved | null {
@@ -1844,10 +1869,21 @@ function readGoogle(): GoogleSaved | null {
     const raw = JSON.parse(fs.readFileSync(googleFile(), 'utf8'))
     if (!safeStorage.isEncryptionAvailable()) return null
     const dec = (b64: string) => safeStorage.decryptString(Buffer.from(b64, 'base64'))
-    // 3.0 kept one account as { refresh }.
-    const list: { email?: string; refresh: string }[] = Array.isArray(raw.accounts) ? raw.accounts : raw.refresh ? [{ email: '', refresh: raw.refresh }] : []
-    const accounts = list.map((a) => ({ email: String(a.email || ''), refresh: dec(a.refresh) })).filter((a) => a.refresh)
-    return { clientId: raw.clientId, clientSecret: raw.clientSecret || '', accounts }
+    // 3.0 kept one account as { refresh }; 3.0.1 kept one client for the whole file.
+    const list: { email?: string; refresh: string; clientId?: string; clientSecret?: string }[] = Array.isArray(raw.accounts)
+      ? raw.accounts
+      : raw.refresh
+        ? [{ email: '', refresh: raw.refresh }]
+        : []
+    const accounts = list
+      .map((a) => ({
+        email: String(a.email || ''),
+        refresh: dec(a.refresh),
+        clientId: String(a.clientId || raw.clientId || ''),
+        clientSecret: String(a.clientSecret ?? raw.clientSecret ?? ''),
+      }))
+      .filter((a) => a.refresh && a.clientId)
+    return { accounts }
   } catch {
     return null
   }
@@ -1861,18 +1897,40 @@ function writeGoogle(g: GoogleSaved) {
   fs.writeFileSync(
     googleFile(),
     JSON.stringify({
-      clientId: g.clientId,
-      clientSecret: g.clientSecret,
-      accounts: g.accounts.map((a) => ({ email: a.email, refresh: safeStorage.encryptString(a.refresh).toString('base64') })),
+      accounts: g.accounts.map((a) => ({
+        email: a.email,
+        clientId: a.clientId,
+        clientSecret: a.clientSecret,
+        refresh: safeStorage.encryptString(a.refresh).toString('base64'),
+      })),
     }),
     { mode: 0o600 },
   )
 }
-async function googleEmail(accessToken: string): Promise<string> {
+/** The address inside the ID token Google's token endpoint just handed us over TLS. */
+function emailFromIdToken(idToken: unknown): string {
+  if (typeof idToken !== 'string') return ''
   try {
-    const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary', { headers: { authorization: `Bearer ${accessToken}` } })
-    const j = (await r.json()) as { id?: string }
-    return j.id || ''
+    const payload = JSON.parse(Buffer.from(idToken.split('.')[1] || '', 'base64url').toString('utf8')) as { email?: string }
+    return payload.email || ''
+  } catch {
+    return ''
+  }
+}
+async function googleEmail(accessToken: string): Promise<string> {
+  const headers = { authorization: `Bearer ${accessToken}` }
+  try {
+    const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers })
+    const j = (await r.json()) as { email?: string }
+    if (j.email) return j.email
+  } catch {
+    /* fall through */
+  }
+  try {
+    // The primary calendar's events list is titled with the account's address.
+    const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1', { headers })
+    const j = (await r.json()) as { summary?: string }
+    return j.summary && j.summary.includes('@') ? j.summary : ''
   } catch {
     return ''
   }
@@ -1889,7 +1947,7 @@ async function googleTokenRequest(params: Record<string, string>) {
 }
 
 let googleSignIn: Promise<unknown> | null = null
-function googleConnect(clientId: string, clientSecret: string) {
+function googleConnect({ clientId, clientSecret }: GoogleClient) {
   if (googleSignIn) return googleSignIn
   googleSignIn = new Promise((resolve, reject) => {
     const verifier = crypto.randomBytes(48).toString('base64url')
@@ -1903,7 +1961,7 @@ function googleConnect(clientId: string, clientSecret: string) {
         return
       }
       const page = (msg: string) =>
-        `<!doctype html><meta charset="utf-8"><title>Zpot</title><body style="font:16px system-ui;display:grid;place-items:center;height:90vh;color:#16191d"><div style="text-align:center"><h2>${msg}</h2><p>You can close this tab and go back to Bell.</p></div></body>`
+        `<!doctype html><meta charset="utf-8"><title>Zpot</title><body style="font:16px system-ui;display:grid;place-items:center;height:90vh;color:#16191d"><div style="text-align:center"><h2>${msg}</h2><p>You can close this tab and go back to Zpot.</p></div></body>`
       const code = url.searchParams.get('code')
       if (url.searchParams.get('state') !== state || !code) {
         res.writeHead(400, { 'content-type': 'text/html' }).end(page('Google sign-in was cancelled.'))
@@ -1920,10 +1978,13 @@ function googleConnect(clientId: string, clientSecret: string) {
           redirect_uri: redirect,
         })
         if (!tok.refresh_token) throw new Error('Google did not return a refresh token. Remove Zpot from your Google account access and try again.')
-        const email = await googleEmail(tok.access_token)
+        // Google's consent screen lets people untick the calendar permission.
+        if (!String(tok.scope || '').includes('/auth/calendar.events'))
+          throw new Error('Zpot needs the calendar permission. Connect again and leave the calendar events box ticked.')
+        const email = emailFromIdToken(tok.id_token) || (await googleEmail(tok.access_token))
         const prev = readGoogle()
         const others = (prev?.accounts ?? []).filter((a) => a.email && a.email !== email)
-        writeGoogle({ clientId, clientSecret, accounts: [...others, { email, refresh: tok.refresh_token }] })
+        writeGoogle({ accounts: [...others, { email, refresh: tok.refresh_token, clientId, clientSecret }] })
         res.writeHead(200, { 'content-type': 'text/html' }).end(page('Zpot is connected to Google Calendar.'))
         finish(null, { accessToken: tok.access_token, expiresIn: tok.expires_in, email })
       } catch (e) {
@@ -1961,12 +2022,19 @@ function googleConnect(clientId: string, clientSecret: string) {
 }
 
 function registerGoogleIpc() {
-  ipcMain.handle('bell:google-connect', (_e, opts: { clientId?: unknown; clientSecret?: unknown }) => {
+  ipcMain.handle('bell:google-connect', (_e, opts?: { clientId?: unknown; clientSecret?: unknown }) => {
+    // An advanced override from Settings wins; otherwise Zpot's own client.
     const clientId = typeof opts?.clientId === 'string' ? opts.clientId.trim() : ''
     const clientSecret = typeof opts?.clientSecret === 'string' ? opts.clientSecret.trim() : ''
-    if (!/\.apps\.googleusercontent\.com$/.test(clientId)) throw new Error('That is not a Google OAuth client ID.')
-    return googleConnect(clientId, clientSecret)
+    if (clientId) {
+      if (!isClientId(clientId)) throw new Error('That is not a Google OAuth client ID.')
+      return googleConnect({ clientId, clientSecret })
+    }
+    const built = builtInGoogleClient()
+    if (!built) throw new Error('Google Calendar is not set up in this build of Zpot yet. See GOOGLE_CALENDAR.md.')
+    return googleConnect(built)
   })
+  ipcMain.handle('bell:google-ready', () => !!builtInGoogleClient())
   ipcMain.handle('bell:google-accounts', () => (readGoogle()?.accounts ?? []).map((a) => a.email))
   ipcMain.handle('bell:google-token', async (_e, wanted?: unknown) => {
     const g = readGoogle()
@@ -1975,8 +2043,8 @@ function registerGoogleIpc() {
     const acc = g.accounts.find((a) => a.email === email) ?? (email ? undefined : g.accounts[0]) ?? g.accounts.find((a) => !a.email)
     if (!acc) return null
     const tok = await googleTokenRequest({
-      client_id: g.clientId,
-      ...(g.clientSecret ? { client_secret: g.clientSecret } : {}),
+      client_id: acc.clientId,
+      ...(acc.clientSecret ? { client_secret: acc.clientSecret } : {}),
       refresh_token: acc.refresh,
       grant_type: 'refresh_token',
     })

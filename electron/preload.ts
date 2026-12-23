@@ -46,7 +46,8 @@ const api = {
   getConfig: (): Promise<BellConfig> => ipcRenderer.invoke('bell:get-config'),
   shareSources: () => ipcRenderer.invoke('bell:share-sources'),
   google: {
-    connect: (opts: { clientId: string; clientSecret: string }) => ipcRenderer.invoke('bell:google-connect', opts),
+    connect: (opts?: { clientId?: string; clientSecret?: string }) => ipcRenderer.invoke('bell:google-connect', opts ?? {}),
+    ready: (): Promise<boolean> => ipcRenderer.invoke('bell:google-ready'),
     token: (email?: string) => ipcRenderer.invoke('bell:google-token', email),
     disconnect: (email?: string) => ipcRenderer.invoke('bell:google-disconnect', email),
     accounts: (): Promise<string[]> => ipcRenderer.invoke('bell:google-accounts'),

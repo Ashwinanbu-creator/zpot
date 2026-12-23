@@ -21,6 +21,11 @@
     "workspaceFps": 15,
     "hostKey": ""
   },
+  "googleCalendar": {
+    "_comment": "Zpot's own Google OAuth 'Desktop app' client, baked into the Mac/Windows app so users connect in one click. See GOOGLE_CALENDAR.md. Google treats an installed app's client secret as not confidential.",
+    "desktopClientId": "",
+    "desktopClientSecret": ""
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
     "build:electron": "tsc -p tsconfig.electron.json",

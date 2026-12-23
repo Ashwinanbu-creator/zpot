@@ -189,7 +189,10 @@ export type BellApi = {
   shareSources?(): Promise<ShareSource[]>
   /** Desktop only: Google Calendar sign-in, kept in the main process. */
   google?: {
-    connect(opts: { clientId: string; clientSecret: string }): Promise<GoogleToken>
+    /** No options: Zpot's built-in client. clientId/clientSecret: an advanced override. */
+    connect(opts?: { clientId?: string; clientSecret?: string }): Promise<GoogleToken>
+    /** Whether this build carries its own Google client. */
+    ready?(): Promise<boolean>
     token(email?: string): Promise<GoogleToken | null>
     disconnect(email?: string): Promise<boolean>
     accounts?(): Promise<string[]>

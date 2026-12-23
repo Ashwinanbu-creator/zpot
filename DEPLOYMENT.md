@@ -40,3 +40,9 @@ notarization for public distribution.
 Run npm run typecheck, npm run build:web, npm run build, node scripts/test-store.mjs
 and node scripts/test-deployment.mjs. The latter uses an isolated database.
 node scripts/check-interoperability.mjs creates and ends a test session locally.
+
+## Google Calendar
+
+One-click Google Calendar needs Zpot's own OAuth client IDs. See GOOGLE_CALENDAR.md for the
+one-time Google Cloud setup (VITE_GOOGLE_CLIENT_ID for the web build, package.json
+"googleCalendar" for the desktop app).
