@@ -16,7 +16,7 @@
  *   POST /meetings        { className, name, email, mode?, code? } -> { code, token, mode, ... }
  *   POST /rooms           { name, hostKey }                  -> { code, name }  (a permanent room)
  *   GET  /meetings/:code                                      -> { code, className }
- *   POST /join            { code, name, email }               -> { token, className, ... }
+ *   POST /join            { code, name, email? }               -> { token, className, ... }
  *   POST /roster          { room, hostSecret }               -> { participants: [...] }
  *   POST /speaking        { room, hostSecret, identity, canPublish } -> { ok }
  *   POST /admin           { room, hostSecret, identity, admin }    -> { ok }
@@ -599,11 +599,12 @@ function sanitiseEmail(value) {
   return email
 }
 
-/** Both identity fields are mandatory — the host has to know who is in the room. */
-function readIdentityFields(body) {
+/** Only unrestricted participant joins may omit email. */
+function readIdentityFields(body, allowGuest = false) {
   const name = sanitiseName(body.name)
   const email = sanitiseEmail(body.email)
   if (!name) return { error: 'A name is required.' }
+  if (allowGuest && !EMAIL_DOMAIN && body.email === undefined) return { name, email: '' }
   if (!email) {
     return {
       error: EMAIL_DOMAIN
@@ -876,7 +877,7 @@ async function handleJoin(body, res) {
     return send(res, 404, { error: 'No meeting with that code. Check it with the host.' })
   }
 
-  const identity = readIdentityFields(body)
+  const identity = readIdentityFields(body, true)
   if (identity.error) return send(res, 400, { error: identity.error })
 
   // Optional chaining, so a meeting object from before this field existed

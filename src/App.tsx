@@ -51,11 +51,7 @@ export default function App() {
   const leaveSession = useRef(room.leave)
   leaveSession.current = room.leave
 
-  /**
-   * Zpot 3: nobody has to sign up to open the app. Starting or joining a
-   * session asks for a name and email first, then carries on with whatever
-   * the person pressed — `signUp.then` is that action.
-   */
+  const [guestCode, setGuestCode] = useState<string | null>(null)
   const [signUp, setSignUp] = useState<{ mode: 'sign-in' | 'sign-up'; reason: string; then: (p: Profile) => void } | null>(null)
   // A ref as well as state: the action that runs right after sign-up was
   // created before the profile existed, and must not see the stale null.
@@ -87,6 +83,7 @@ export default function App() {
       }
     }
     setWorkspaceAccount(id, ownsLegacyWorkspace)
+    if (account) setGuestCode(null)
     profileRef.current = account?.profile ?? null
     setProfile(profileRef.current)
     setAccountId(id)
@@ -209,23 +206,25 @@ export default function App() {
   useEffect(() => window.bell.onStateChanged?.(() => void reloadState()), [reloadState])
   const notifyOthers = () => window.bell.notifyStateChanged?.()
 
+  const connect = useCallback(async (intent: JoinIntent, who: Profile) => {
+    setStartedAt(Date.now())
+    try {
+      await room.join(intent, who)
+    } catch {
+      /* surfaced through room.error */
+    }
+  }, [room])
+
   const handleJoin = useCallback(
     (intent: JoinIntent) => {
-      requireProfile(
-        intent.kind === 'host'
-          ? 'To start a session, tell us who you are. It takes a few seconds and only happens once.'
-          : 'To join, tell us who you are so the host and others know who is in.',
-        async (who) => {
-          setStartedAt(Date.now())
-          try {
-            await room.join(intent, who)
-          } catch {
-            /* surfaced through room.error */
-          }
-        },
-      )
+      if (intent.kind === 'joinee') {
+        if (profileRef.current) void connect(intent, profileRef.current)
+        else setGuestCode(intent.code)
+        return
+      }
+      requireProfile('Sign up or sign in to host a session.', (who) => void connect(intent, who))
     },
-    [room, requireProfile],
+    [connect, requireProfile],
   )
 
   // A panel window asked to start or join: do it here, with fresh state.
@@ -383,6 +382,43 @@ export default function App() {
       }}
     />
     {authDialog}
+    {guestCode && !profile && (
+      <GuestJoinDialog
+        onCancel={() => setGuestCode(null)}
+        onJoin={(name) => {
+          setGuestCode(null)
+          // Session only. Never set a guest as the signed-in account.
+          void connect({ kind: 'joinee', code: guestCode }, { name, email: '', savedAt: 0 })
+        }}
+      />
+    )}
     </>
+  )
+}
+
+function GuestJoinDialog({ onCancel, onJoin }: { onCancel: () => void; onJoin: (name: string) => void }) {
+  const [name, setName] = useState('')
+  return (
+    <div className="s-modal-back" onMouseDown={onCancel}>
+      <form className="s-modal s-signup" role="dialog" aria-modal="true" aria-labelledby="guest-title"
+        onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => { if (event.key === 'Escape') onCancel() }}
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (name.trim()) onJoin(name.trim())
+        }}>
+        <h2 id="guest-title">Join as a guest</h2>
+        <div className="s-field">
+          <label htmlFor="guest-name">Your name</label>
+          <input id="guest-name" className="s-input" autoFocus required maxLength={48}
+            autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
+          <p className="s-hint">Everyone in the session will see this name.</p>
+        </div>
+        <div className="s-modal-actions">
+          <button type="button" className="s-btn" onClick={onCancel}>Cancel</button>
+          <button className="s-btn primary" disabled={!name.trim()}>Join</button>
+        </div>
+      </form>
+    </div>
   )
 }

@@ -1014,7 +1014,7 @@ function JoinPage({ config, connecting, onJoin }: Props) {
       <div className="s-head">
         <div>
           <h1>Join with a code</h1>
-          <p>Type the code. Zpot shows whether it's a meeting, a class or a watch party before you join.</p>
+          <p>Enter the code from your host. Guests only need a display name.</p>
         </div>
       </div>
       <section className="s-card">
@@ -1316,7 +1316,7 @@ function SettingsPage({
                   </button>
                 </div>
               ) : (
-                <button className="s-btn primary sm" onClick={() => onRequireProfile('Sign up once to start or join sessions.', () => undefined)}>
+                <button className="s-btn primary sm" onClick={() => onRequireProfile('Sign up to host sessions.', () => undefined)}>
                   Sign up
                 </button>
               )}

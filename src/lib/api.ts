@@ -75,7 +75,7 @@ export function joinMeeting(
   return post<MeetingSession>(base, '/join', {
     code: args.code,
     name: args.profile.name,
-    email: args.profile.email,
+    email: args.profile.email || undefined,
   })
 }
 
