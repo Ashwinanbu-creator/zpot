@@ -76,10 +76,39 @@ try {
   assert.equal((await asHost({ roomKey: made.roomKey })).status, 200, 'owner opens room')
   assert.equal((await post('/join', { code: made.code, name: 'Guest', email: 'g2@example.com' })).status, 200)
 
+  // Fifty students, one public IP. Test both code formats and unique tokens.
+  for (const [index, code] of [host.code, made.code].entries()) {
+    const headers = { 'x-forwarded-for': '192.0.2.' + (50 + index), 'content-type': 'application/json' }
+    const students = await Promise.all(Array.from({ length: 50 }, async (_, i) => {
+      const check = await fetch(base + '/meetings/' + code + '?preview=1', { headers })
+      assert.equal(check.status, 200)
+      await check.json()
+      const response = await fetch(base + '/join', {
+        method: 'POST', headers, body: JSON.stringify({ code, name: 'Guest ' + i }),
+      })
+      assert.equal(response.status, 200)
+      const guest = await response.json()
+      assert.equal(guest.role, 'joinee')
+      assert.ok(guest.token && !guest.hostSecret)
+      return guest.identity
+    }))
+    assert.equal(new Set(students).size, 50)
+  }
+  console.log('PASS: 50 concurrent guest previews and joins per shared IP for both code formats')
+
+  const shared = { 'x-forwarded-for': '192.0.2.70', 'content-type': 'application/json' }
+  const invalid = code => fetch(base + '/join', {
+    method: 'POST', headers: shared, body: JSON.stringify({ code, name: 'Test' }),
+  })
+  for (let i = 0; i < 5; i++) assert.equal((await invalid(String(i))).status, 400)
+  assert.equal((await invalid('5')).status, 429)
+  const repeated = await Promise.all(Array.from({ length: 110 }, () => invalid('0')))
+  assert.ok(repeated.some(r => r.status === 429), 'same-code traffic must remain bounded')
+
   // Rate limit cannot be dodged with a forged X-Forwarded-For.
   let limited = false
   for (let i = 0; i < 15 && !limited; i++) {
-    const r = await fetch(`${base}/meetings/ZZZZZZ`, { headers: { 'x-forwarded-for': `198.51.100.${i}, 192.0.2.9` } })
+    const r = await fetch(`${base}/meetings/ZZZZZ${i}`, { headers: { 'x-forwarded-for': `198.51.100.${i}, 192.0.2.9` } })
     limited = r.status === 429
   }
   assert.ok(limited, 'forged X-Forwarded-For bypassed the lookup rate limit')

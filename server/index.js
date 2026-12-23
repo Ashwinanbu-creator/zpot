@@ -196,7 +196,15 @@ async function findMeeting(code) {
     return record
   }
   if (scope) scope.bellVia = 'livekit'
+  // After a cold start, a whole class may need the same LiveKit lookup.
+  if (pendingLookups.has(code)) return pendingLookups.get(code)
+  const pending = recoverMeeting(code, room).finally(() => pendingLookups.delete(code))
+  pendingLookups.set(code, pending)
+  return pending
+}
 
+const pendingLookups = new Map()
+async function recoverMeeting(code, room) {
   let info
   try {
     info = (await rooms.listRooms([room]))?.[0]
@@ -497,9 +505,11 @@ const buckets = new Map() // ip -> { tokens, updatedAt }
 
 const LIMITS = {
   admin: { burst: 12, perMinute: 60 },
-  // Looking up a code is the enumeration surface: keep it tight.
+  // Keep the original limits on distinct codes. Repeated requests for the
+  // same code share a separate, bounded allowance for classrooms behind NAT.
+  lookupTraffic: { perMinute: 240, burst: 200 },
+  joinTraffic: { perMinute: 120, burst: 100 },
   lookup: { perMinute: 20, burst: 10 },
-  // Joining is a real action a person does a few times an hour.
   join: { perMinute: 10, burst: 5 },
   // Opening a class is rarer still, and already needs the host key.
   create: { perMinute: 6, burst: 3 },
@@ -559,6 +569,24 @@ function allow(req, kind) {
   }
   bucket.tokens -= 1
   buckets.set(key, bucket)
+  return true
+}
+
+// Admit a code once per IP and action for one minute, including while the
+// first lookup is still pending. This stores no meeting data or permissions.
+function allowMeetingRequest(req, kind, rawCode) {
+  if (!allow(req, kind + 'Traffic')) return false
+  const code = normaliseCode(rawCode)
+  const key = kind + ':' + clientIp(req)
+  const now = Date.now()
+  const recent = buckets.get(key)?.recent ?? new Map()
+  if (recent.get(code) > now) return true
+  if (!allow(req, kind)) return false
+  for (const [oldCode, expires] of recent) {
+    if (expires <= now) recent.delete(oldCode)
+  }
+  recent.set(code, now + 60_000)
+  buckets.get(key).recent = recent
   return true
 }
 
@@ -1343,8 +1371,8 @@ async function handleRequest(req, res) {
   }
 
   if (req.method === 'GET' && url.startsWith('/meetings/')) {
-    if (!allow(req, 'lookup')) return tooMany(res)
     const [code, query] = url.slice('/meetings/'.length).split('?')
+    if (!allowMeetingRequest(req, 'lookup', code)) return tooMany(res)
     return await handleLookup(code, res, new URLSearchParams(query).get('preview') === '1')
   }
 
@@ -1380,7 +1408,7 @@ async function handleRequest(req, res) {
       return await handleCreateRoom(body, res)
     }
     if (url.startsWith('/join')) {
-      if (!allow(req, 'join')) return tooMany(res)
+      if (!allowMeetingRequest(req, 'join', body?.code)) return tooMany(res)
       return await handleJoin(body, res)
     }
     // /roster and /end are already gated on a per-class secret nobody can guess,
