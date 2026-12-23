@@ -1,5 +1,5 @@
 import { WaitingGame } from '../games/WaitingGame'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { CaptionBar } from '../components/CaptionBar'
 import { ControlBar } from '../components/ControlBar'
@@ -145,12 +145,7 @@ export function JoineeScreen({ room, config, startedAt, onLeave }: Props) {
    * the host said.
    */
   const [subtitleLang, setSubtitleLang] = useState('')
-  // Everyone else's speech, never your own: you know what you just said.
-  const othersCaptions = useMemo(
-    () => room.captions.filter((c) => c.fromIdentity !== room.localIdentity),
-    [room.captions, room.localIdentity],
-  )
-  const subtitles = useSubtitles(othersCaptions, subtitleLang)
+  const subtitles = useSubtitles(room.captions, subtitleLang)
 
   /**
    * Tell the room when this person starts or stops reading.
@@ -328,7 +323,7 @@ export function JoineeScreen({ room, config, startedAt, onLeave }: Props) {
             line={subtitles.line}
             on={captionsOn}
             notice={subtitles.notice ?? captions.notice}
-            unavailable={captions.unavailable}
+            spokenLanguage={captions.spokenLanguage} unavailable={captions.unavailable}
           />
         </div>
 

@@ -91,7 +91,8 @@ function trackProcessor(): TrackProcessorCtor | null {
 
 /** Is there a local recogniser in this build at all? */
 export function localCaptionsSupported(): boolean {
-  return Boolean(window.bell?.speech) && trackProcessor() !== null
+  // The web platform shim exposes no-op speech methods for IPC compatibility.
+  return window.bell?.platform !== 'web' && Boolean(window.bell?.speech) && trackProcessor() !== null
 }
 
 export type LocalCaptionOptions = CaptionEngineOptions & {
@@ -198,7 +199,17 @@ export class LocalCaptionEngine {
     }
 
     // The language the model is told to expect. Whisper takes a name, not a tag.
-    await window.bell.speech.open(whisperLanguage(this.opts.lang), this.opts.mode ?? 'speech')
+    if (!this.wanted) {
+      this.stream.getTracks().forEach((track) => track.stop())
+      this.stream = null
+      return
+    }
+    const opened = await window.bell.speech.open(whisperLanguage(this.opts.lang), this.opts.mode ?? 'speech').catch(() => false)
+    if (!opened && this.wanted) {
+      this.stop()
+      this.opts.onUnavailable('Speech recognition could not start. Turn subtitles off and back on to retry.')
+      return
+    }
     if (!this.wanted) return
 
     const Processor = trackProcessor()
@@ -207,7 +218,13 @@ export class LocalCaptionEngine {
       this.opts.onUnavailable('This build cannot read microphone audio for captions.')
       return
     }
-    this.reader = new Processor({ track }).readable.getReader()
+    try {
+      this.reader = new Processor({ track }).readable.getReader()
+    } catch {
+      this.stop()
+      this.opts.onUnavailable('This device could not read the caption audio track.')
+      return
+    }
     void this.pump()
   }
 
@@ -328,7 +345,7 @@ export class LocalCaptionEngine {
         return
       case 'failed':
         if (event.fatal) {
-          this.wanted = false
+          this.stop()
           this.opts.onUnavailable(event.reason)
         } else {
           this.opts.onTrouble('unreachable')

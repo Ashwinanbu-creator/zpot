@@ -1,6 +1,6 @@
 import { listenForShortcut } from '../lib/shortcuts'
 import { savedToChoice } from '../lib/defaultBackground'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { CaptionBar } from '../components/CaptionBar'
 import { ControlBar } from '../components/ControlBar'
@@ -471,12 +471,7 @@ export function HostScreen({ room, config, startedAt }: Props) {
    * — that lives in the title bar.
    */
   const [peopleDetached, setPeopleDetached] = useState(false)
-  // Everyone else's speech, never your own: you know what you just said.
-  const othersCaptions = useMemo(
-    () => room.captions.filter((c) => c.fromIdentity !== room.localIdentity),
-    [room.captions, room.localIdentity],
-  )
-  const subtitles = useSubtitles(othersCaptions, subtitleLang)
+  const subtitles = useSubtitles(room.captions, subtitleLang)
 
   /**
    * Tell the room when this person starts or stops reading.
@@ -1031,7 +1026,7 @@ export function HostScreen({ room, config, startedAt }: Props) {
             line={subtitles.line}
             on={captionsOn}
             notice={subtitles.notice ?? captions.notice}
-            unavailable={captions.unavailable}
+            spokenLanguage={captions.spokenLanguage} unavailable={captions.unavailable}
           />
         </div>
 

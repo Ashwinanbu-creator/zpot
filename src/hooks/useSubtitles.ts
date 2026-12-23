@@ -65,12 +65,22 @@ function useSubtitlesRaw(lines: CaptionLine[], target: string): SubtitleState {
   }, [])
 
   const wanted = baseLang(target)
+  const newest = lines.length > 0 ? lines[lines.length - 1] : null
+  const source = baseLang(newest?.lang || 'en')
 
   // Warm the model up as soon as a language is chosen, not on the first
   // sentence — otherwise the first thing the host says is the thing that gets
   // missed while a model downloads.
   useEffect(() => {
+    cache.current = new Map()
+    settled.current = null
+    setProgress(null)
     if (!wanted) return
+    if (source === wanted) {
+      setReady(true)
+      setFailed(false)
+      return
+    }
     let gone = false
     setReady(false)
     setFailed(false)
@@ -78,11 +88,6 @@ function useSubtitlesRaw(lines: CaptionLine[], target: string): SubtitleState {
       setFailed(true)
       return
     }
-    // Warm the model with a real pair. Nothing has been said yet when a reader
-    // picks English, and "English to English" used to count as a failure, so
-    // choosing English switched translation off before the first line arrived.
-    const source =
-      lines.find((l) => l.lang && baseLang(l.lang) !== wanted)?.lang ?? (wanted === 'en' ? 'ta' : 'en')
     const stopWatching = onModelProgress((fraction) => {
       if (!gone) setProgress(fraction >= 1 ? null : fraction)
     })
@@ -96,12 +101,8 @@ function useSubtitlesRaw(lines: CaptionLine[], target: string): SubtitleState {
       gone = true
       stopWatching()
     }
-    // Deliberately not keyed on `lines`: this is about the language pair, and
-    // re-preparing on every caption would be a request per word.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted])
+  }, [wanted, source])
 
-  const newest = lines.length > 0 ? lines[lines.length - 1] : null
 
   /**
    * A translation in flight is never abandoned because a newer line arrived.
@@ -140,8 +141,9 @@ function useSubtitlesRaw(lines: CaptionLine[], target: string): SubtitleState {
     if (cache.current.has(line.id)) return
     cache.current.set(line.id, '')
 
+    const activeCache = cache.current
     void translateLine(line.text, from, wanted).then((text) => {
-      if (!alive.current) return
+      if (!alive.current || activeCache !== cache.current) return
       cache.current.set(line.id, text)
       // A class runs for hours; the cache is only here to stop a re-render
       // re-translating the same sentence.
@@ -174,7 +176,7 @@ function useSubtitlesRaw(lines: CaptionLine[], target: string): SubtitleState {
   }
 
   const cached = newest && cache.current.get(newest.id)
-  const line = cached ? { ...newest, text: cached } : settled.current
+  const line = !newest ? null : cached ? { ...newest, text: cached } : settled.current ?? newest
 
   return {
     line,

@@ -70,7 +70,19 @@ export function useCaptions({ enabled, defaultLang, onLine }: UseCaptionsOptions
    * session starts and has no notion of working it out, so the web build uses
    * the configured tag and the desktop build detects.
    */
-  const lang = localCaptionsSupported() ? 'auto' : defaultLang
+  const [spoken, setSpoken] = useState(() => {
+    const initial = defaultLang && defaultLang !== 'auto' ? defaultLang : 'en-IN'
+    if (!isBrowser) return initial
+    try { return localStorage.getItem('bell.captionsLang') || initial } catch { return initial }
+  })
+  const lang = isBrowser ? spoken : 'auto'
+  const spokenLanguage = isBrowser ? {
+    value: spoken,
+    change: (tag: string) => {
+      setSpoken(tag)
+      try { localStorage.setItem('bell.captionsLang', tag) } catch { /* session only */ }
+    },
+  } : undefined
   const [notice, setNotice] = useState<string | null>(null)
   /** Terminal: no recogniser here, or the microphone was refused. */
   const [unavailable, setUnavailable] = useState(false)
@@ -88,7 +100,7 @@ export function useCaptions({ enabled, defaultLang, onLine }: UseCaptionsOptions
 
     // Either engine will do. The desktop app's own recogniser is checked first
     // because in that build the browser one exists and does not work.
-    if (!localCaptionsSupported() && !captionsSupported()) {
+    if (isBrowser ? !captionsSupported() : !localCaptionsSupported()) {
       setUnavailable(true)
       setNotice(
         'This browser has no speech recognition, so your own words will not be captioned. ' +
@@ -153,8 +165,8 @@ export function useCaptions({ enabled, defaultLang, onLine }: UseCaptionsOptions
   // Turning captions off should not leave a stale complaint behind for the next
   // time they are turned on.
   useEffect(() => {
-    if (!enabled) setNotice(null)
+    if (!enabled) { setNotice(null); setUnavailable(false) }
   }, [enabled])
 
-  return { lang, notice, unavailable }
+  return { lang, notice, unavailable, spokenLanguage }
 }

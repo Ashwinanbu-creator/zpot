@@ -1,3 +1,4 @@
+import { CAPTION_LANGUAGES } from '../lib/captions'
 import type { CaptionLine } from '../types'
 
 type Props = {
@@ -20,6 +21,7 @@ type Props = {
    * switch captions off over a ten-second blip.
    */
   unavailable?: boolean
+  spokenLanguage?: { value: string; change: (tag: string) => void }
 }
 
 /**
@@ -60,7 +62,7 @@ const MAX_CHARS = 150
  * sentence goes on, and showing a half-formed line at full strength invites
  * people to read something that is about to change under them.
  */
-export function CaptionBar({ line, on, notice, unavailable }: Props) {
+export function CaptionBar({ line, on, notice, unavailable, spokenLanguage }: Props) {
   if (!on) return null
 
   const text = line && line.text.length > MAX_CHARS
@@ -69,6 +71,15 @@ export function CaptionBar({ line, on, notice, unavailable }: Props) {
 
   return (
     <div className="captions" aria-live="polite" aria-atomic="true">
+      {spokenLanguage && (
+        <select className="caption-spoken" aria-label="Language you speak" title="Language you speak"
+          value={spokenLanguage.value} onChange={(event) => spokenLanguage.change(event.target.value)}>
+          {!CAPTION_LANGUAGES.some(l => l.tag === spokenLanguage.value) && (
+            <option value={spokenLanguage.value}>{spokenLanguage.value}</option>
+          )}
+          {CAPTION_LANGUAGES.map(l => <option key={l.tag} value={l.tag}>Mic · {l.label}</option>)}
+        </select>
+      )}
       {line ? (
         <p className={`caption-line${line.final ? '' : ' interim'}`}>
           <span className="caption-who">{line.from}</span>

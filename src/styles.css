@@ -5213,3 +5213,17 @@ html[data-theme='light'] .w3 .w3-dock-pop { background: rgba(255, 255, 255, .97)
 }
 .topbar .codechip, .topbar .codechip * { white-space: nowrap; }
 @media (max-width: 720px) { .topbar .codechip-hint { display: none; } }
+
+.caption-spoken {
+  flex: 0 1 auto;
+  min-width: 68px;
+  max-width: min(32vw, 148px);
+  margin-right: 12px;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+}
+.caption-spoken option { color: CanvasText; background: Canvas; }

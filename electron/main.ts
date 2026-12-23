@@ -1546,12 +1546,14 @@ function wireIpc() {
     })
     speech = child
     child.on('message', (message: unknown) => {
-      // Straight through to the renderer, which owns the state machine.
+      // Ignore messages from a recognizer replaced during a microphone toggle.
+      if (speech !== child) return
       if (!win || win.isDestroyed()) return
       win.webContents.send('bell:speech-event', message)
     })
     child.on('exit', () => {
-      if (speech === child) speech = null
+      if (speech !== child) return
+      speech = null
       if (win && !win.isDestroyed()) {
         win.webContents.send('bell:speech-event', {
           type: 'failed',

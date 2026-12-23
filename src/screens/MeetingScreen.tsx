@@ -124,12 +124,7 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
   /* ---------------- captions ---------------- */
   const [captionsOn, setCaptionsOn] = useState(false)
   const [subtitleLang, setSubtitleLang] = useState('')
-  // Everyone else's speech, never your own.
-  const othersCaptions = useMemo(
-    () => room.captions.filter((c) => c.fromIdentity !== room.localIdentity),
-    [room.captions, room.localIdentity],
-  )
-  const subtitles = useSubtitles(othersCaptions, subtitleLang)
+  const subtitles = useSubtitles(room.captions, subtitleLang)
   const { announceSubtitles, sendCaption } = room
   useEffect(() => {
     void announceSubtitles(captionsOn)
@@ -350,7 +345,7 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
           line={subtitles.line}
           on={captionsOn}
           notice={subtitles.notice ?? captions.notice}
-          unavailable={captions.unavailable}
+          spokenLanguage={captions.spokenLanguage} unavailable={captions.unavailable}
         />
 
         {/* the call bar */}

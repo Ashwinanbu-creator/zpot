@@ -1,5 +1,5 @@
 import { listenForShortcut } from '../lib/shortcuts'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Track } from 'livekit-client'
 import { BrowserWorkspace, type OpenPdf } from '../components/BrowserWorkspace'
 import { CaptionBar } from '../components/CaptionBar'
@@ -550,12 +550,7 @@ export function BrowserHostScreen({ room, config, startedAt }: {
    * — that lives in the title bar.
    */
   const [peopleDetached, setPeopleDetached] = useState(false)
-  // Everyone else's speech, never your own: you know what you just said.
-  const othersCaptions = useMemo(
-    () => room.captions.filter((c) => c.fromIdentity !== room.localIdentity),
-    [room.captions, room.localIdentity],
-  )
-  const subtitles = useSubtitles(othersCaptions, subtitleLang)
+  const subtitles = useSubtitles(room.captions, subtitleLang)
 
   /**
    * Tell the room when this person starts or stops reading.
@@ -825,7 +820,7 @@ export function BrowserHostScreen({ room, config, startedAt }: {
           )}
         </div>
         <CaptionBar line={subtitles.line} on={captionsOn} notice={subtitles.notice ?? captions.notice}
-          unavailable={captions.unavailable} />
+          spokenLanguage={captions.spokenLanguage} unavailable={captions.unavailable} />
       </div>
       <SidePanel tab={tab}
         onTab={(next) => {
