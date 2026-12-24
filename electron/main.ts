@@ -1850,17 +1850,26 @@ const isClientId = (v: string) => /\.apps\.googleusercontent\.com$/.test(v)
 
 /**
  * Zpot's own "Desktop app" OAuth client, baked into the build so nobody has to
- * make one. From the "googleCalendar" block in package.json (desktopClientId /
- * desktopClientSecret; kept apart from "bell" so it never reaches the page), or ZPOT_GOOGLE_DESKTOP_CLIENT_ID / _SECRET in the
+ * make one. From google-client.json beside package.json (gitignored, packed into
+ * the app by electron-builder), else the "googleCalendar" block in package.json
+ * (desktopClientId / desktopClientSecret; kept apart from "bell" so it never
+ * reaches the page), or ZPOT_GOOGLE_DESKTOP_CLIENT_ID / _SECRET in the
  * environment for development. Google documents that an installed app's client
  * secret is not confidential, and its token endpoint still requires it.
  */
 function builtInGoogleClient(): GoogleClient | null {
-  let baked: { desktopClientId?: string; desktopClientSecret?: string } = {}
+  type Baked = { desktopClientId?: string; desktopClientSecret?: string }
+  let baked: Baked = {}
   try {
-    baked = (require('../package.json') as { googleCalendar?: typeof baked }).googleCalendar ?? {}
+    baked = (require('../package.json') as { googleCalendar?: Baked }).googleCalendar ?? {}
   } catch {
     /* no package.json: env only */
+  }
+  try {
+    const file = require('../google-client.json') as Baked
+    if (file.desktopClientId) baked = file
+  } catch {
+    /* no google-client.json in this build */
   }
   const clientId = String(process.env.ZPOT_GOOGLE_DESKTOP_CLIENT_ID || baked.desktopClientId || '').trim()
   const clientSecret = String(process.env.ZPOT_GOOGLE_DESKTOP_CLIENT_SECRET || baked.desktopClientSecret || '').trim()

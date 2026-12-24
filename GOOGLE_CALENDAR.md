@@ -30,10 +30,12 @@ anything. The Google Calendar API is free.
 ## 3. Desktop client (Mac and Windows app)
 
 1. **Credentials → Create credentials → OAuth client ID → Application type: Desktop app**. Name it *Zpot desktop*.
-2. Copy the client ID and the client secret into `package.json`:
+2. Put the client ID and the client secret in `google-client.json` at the project root
+   (next to `package.json`). The file is gitignored, so the secret stays out of the public repo,
+   and electron-builder packs it into the app:
 
    ```json
-   "googleCalendar": {
+   {
      "desktopClientId": "1234-abc.apps.googleusercontent.com",
      "desktopClientSecret": "GOCSPX-..."
    }

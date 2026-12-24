@@ -22,3 +22,6 @@ models/
 # Illustrator autosave/temp files
 ~ai-*.tmp
 *.tmp
+
+# Zpot's Google OAuth desktop client (id + secret). Packed into the app by electron-builder, never committed.
+google-client.json

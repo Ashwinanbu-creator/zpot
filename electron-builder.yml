@@ -16,6 +16,8 @@ files:
   - dist/**/*
   - dist-electron/**/*
   - package.json
+  # Zpot's Google OAuth desktop client (gitignored; see GOOGLE_CALENDAR.md). Skipped when absent.
+  - "google-client.json"
   - "!**/*.map"
   # The speech recogniser brings the ONNX Runtime with it, and the package
   # carries every platform's native binaries. A Mac build needs one of them;
