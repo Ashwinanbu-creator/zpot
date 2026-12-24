@@ -6,7 +6,7 @@ A static page (`index.html` + `assets/`). It has no build step and is separate f
 
 GitHub Pages serves the `gh-pages` branch, which holds just this folder. After changing the page, commit on `main` and run:
 
-    git subtree push --prefix landing origin gh-pages
+    bash landing/publish-pages.sh
 
 ## Preview locally
 
