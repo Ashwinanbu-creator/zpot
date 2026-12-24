@@ -159,7 +159,7 @@ export class ClassRecorder {
   /* ---------------- lifecycle ---------------- */
 
   async start(
-    meta: { className: string; code: string },
+    meta: { className: string; code: string; kind?: 'meeting' | 'class' },
     audioTracks: MediaStreamTrack[],
   ): Promise<RecordingTarget> {
     if (this.state !== 'idle') throw new Error('Already recording.')

@@ -9,7 +9,7 @@ import { backgroundSupported, processRawTrack, type RawEffect } from '../lib/bac
 import { sampleKeyColorFromTrack } from '../lib/chromaKey'
 import {
   defaultBgStore,
-  drawPreset,
+  presetPhoto,
   fileToStoredImage,
   PRESETS,
   sameBackground,
@@ -212,7 +212,7 @@ export function VideoSettings() {
               <button
                 key={p.id}
                 className={`s-bg-tile${isOn({ mode: 'image', preset: p.id }) ? ' on' : ''}`}
-                style={{ backgroundImage: `url(${presetThumb(p.id)})` }}
+                style={{ backgroundImage: `url(${presetPhoto(p.id)})` }}
                 onClick={() => pick({ mode: 'image', preset: p.id, name: p.name, greenScreen: trial.greenScreen })}
                 title={p.name}
               >
@@ -261,11 +261,6 @@ export function VideoSettings() {
   )
 }
 
-const thumbs = new Map<string, string>()
-function presetThumb(id: string) {
-  if (!thumbs.has(id)) thumbs.set(id, drawPreset(id, 320, 180).toDataURL('image/jpeg', 0.8))
-  return thumbs.get(id)!
-}
 
 /* ------------------------------------------------------------------ */
 /* Audio                                                               */

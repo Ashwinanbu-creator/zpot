@@ -1,0 +1,25 @@
+{
+  "name": "zpot-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Zpot for Android. Separate phone UI; shares Zpot's meeting and account code from ../src.",
+  "scripts": {
+    "build:web": "vite build --config vite.config.ts",
+    "dev": "vite --config vite.config.ts",
+    "sync": "npm run build:web && cap sync android",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "install:phone": "adb install -r android/app/build/outputs/apk/debug/app-debug.apk"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

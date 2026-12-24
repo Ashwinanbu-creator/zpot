@@ -33,6 +33,8 @@ import {
   ShowIcon,
   UsersIcon,
   PinIcon,
+  RecordIcon,
+  StopIcon,
 } from '../components/Icons'
 import { FitGrid, LayoutMenu, useFocusSpeaker, useMeetingLayout } from '../components/MeetingLayout'
 import { useCaptions } from '../hooks/useCaptions'
@@ -40,6 +42,10 @@ import { useSubtitles } from '../hooks/useSubtitles'
 import { SUBTITLE_LANGUAGES } from '../lib/translate'
 import type { BellRoom } from '../hooks/useBellRoom'
 import type { BellConfig, ChatMessage, PersonView } from '../types'
+import { ClassRecorder, recordingSupported, type RecorderState } from '../lib/recorder'
+import { MAX_CLIP_MINUTES, PreRecorder } from '../lib/preRecorder'
+import { MeetingCanvas } from '../lib/meetingCanvas'
+import { canRecord, isBrowser } from '../lib/platform'
 
 function floatSpot(id: string) {
   let h = 0
@@ -139,6 +145,184 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
     onLine: sendCaption,
   })
 
+  /* ---------------- recording & precorder ----------------
+   * A meeting has no workspace canvas, so MeetingCanvas draws the call stage
+   * (tiles, shared screen, names) into one track. The file goes to the same
+   * place class recordings do: the recordings folder on the Mac, a file the
+   * person picks on the web. */
+  const stageRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<MeetingCanvas | null>(null)
+  const meetingCanvas = () => {
+    if (!canvasRef.current) {
+      canvasRef.current = new MeetingCanvas({
+        stage: () => stageRef.current,
+        localScreen: () => myScreenRef.current,
+        fps: 24,
+      })
+    }
+    return canvasRef.current
+  }
+  const recordable = canRecord && recordingSupported()
+  const { audioEpoch, getAudioTracks } = room
+  const recorderRef = useRef<ClassRecorder | null>(null)
+  const [recState, setRecState] = useState<RecorderState>('idle')
+  const [recMs, setRecMs] = useState(0)
+  const [flashMsg, setFlashMsg] = useState<string | null>(null)
+  const flash = (text: string) => {
+    setFlashMsg(text)
+    window.setTimeout(() => setFlashMsg((cur) => (cur === text ? null : cur)), 2600)
+  }
+
+  useEffect(() => {
+    if (recState === 'idle') return
+    recorderRef.current?.syncAudio(getAudioTracks())
+  }, [audioEpoch, recState, getAudioTracks])
+
+  useEffect(() => {
+    if (recState !== 'recording') return
+    const id = window.setInterval(() => setRecMs(recorderRef.current?.elapsedMs ?? 0), 1000)
+    return () => window.clearInterval(id)
+  }, [recState])
+
+  const stopRecording = async () => {
+    const recorder = recorderRef.current
+    if (!recorder) return
+    recorderRef.current = null
+    setRecState('idle')
+    setRecMs(0)
+    const result = await recorder.stop(null).catch(() => null)
+    if (result) {
+      room.pushSystem(`The recording has been saved as ${result.path.split(/[\\/]/).pop() ?? result.path}.`)
+      flash('Recording saved')
+    }
+  }
+
+  const startRecording = async () => {
+    if (recorderRef.current) return
+    const recorder = new ClassRecorder({
+      video: meetingCanvas().capture(),
+      ownsVideo: true,
+      fps: 24,
+      onError: (message) => {
+        setNotice(message)
+        void stopRecording()
+      },
+    })
+    try {
+      recorderRef.current = recorder
+      await recorder.start({ className: room.className, code: room.code, kind: 'meeting' }, getAudioTracks())
+      setRecState('recording')
+      setRecMs(0)
+      // Everyone in the call is told, not just the person pressing the button.
+      void room.sendChat('\u{1F534} Started recording this meeting').catch(() => undefined)
+      flash('Recording started')
+    } catch (err) {
+      recorderRef.current = null
+      setRecState('idle')
+      await recorder.cancel().catch(() => undefined)
+      setNotice(err instanceof Error ? `Recording could not start: ${err.message}` : 'Recording could not start.')
+    }
+  }
+
+  const toggleRecording = () => void (recState === 'idle' ? startRecording() : stopRecording())
+
+  const preRef = useRef<PreRecorder | null>(null)
+  const [precorderOn, setPrecorderOn] = useState(false)
+  useEffect(() => {
+    if (!precorderOn) return
+    preRef.current?.syncAudio(getAudioTracks())
+  }, [audioEpoch, precorderOn, getAudioTracks])
+
+  const togglePrecorder = async () => {
+    if (preRef.current) {
+      preRef.current.stop()
+      preRef.current = null
+      precorderTrackRef.current?.stop()
+      precorderTrackRef.current = null
+      setPrecorderOn(false)
+      flash('Precorder off')
+      return
+    }
+    const track = meetingCanvas().capture()
+    const pre = new PreRecorder({
+      video: track,
+      fps: 24,
+      onError: (message) => {
+        setNotice(message)
+        preRef.current = null
+        track.stop()
+        setPrecorderOn(false)
+      },
+    })
+    try {
+      await pre.start(getAudioTracks())
+      preRef.current = pre
+      precorderTrackRef.current = track
+      setPrecorderOn(true)
+      const mod = isBrowser && !navigator.platform.startsWith('Mac') ? 'Ctrl+' : '\u2318'
+      flash(`Precorder on — F8 saves the last minute, ${mod}2 to ${mod}${MAX_CLIP_MINUTES} for more`)
+    } catch (err) {
+      pre.stop()
+      track.stop()
+      setNotice(err instanceof Error ? err.message : 'The precorder could not start.')
+    }
+  }
+  const precorderTrackRef = useRef<MediaStreamTrack | null>(null)
+
+  const saveClipRef = useRef<(minutes: number) => void>(() => undefined)
+  saveClipRef.current = (minutes: number) => {
+    const pre = preRef.current
+    if (!pre) {
+      setNotice('The precorder is off — turn it on in More to be able to save the last few minutes.')
+      return
+    }
+    pre
+      .saveLast(minutes, { className: room.className, code: room.code })
+      .then((saved) => flash(saved ? `Saved ${Math.round(saved.seconds / 60) || 1} min` : 'Nothing buffered yet'))
+      .catch((err) => setNotice(err instanceof Error ? err.message : 'That clip could not be saved.'))
+  }
+
+  // The Mac app's Clip menu (F8, \u23182…9) arrives here; the web listens itself.
+  useEffect(() => window.bell.recording.onSaveClip((minutes) => saveClipRef.current(minutes)), [])
+  useEffect(() => {
+    if (!isBrowser) return
+    function onKey(event: KeyboardEvent) {
+      const el = event.target as HTMLElement | null
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      if (event.key === 'F8') {
+        event.preventDefault()
+        saveClipRef.current(1)
+        return
+      }
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      const n = Number(event.key)
+      if (Number.isInteger(n) && n >= 2 && n <= MAX_CLIP_MINUTES) {
+        event.preventDefault()
+        saveClipRef.current(n)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Leaving mid-recording still leaves a playable file.
+  useEffect(
+    () => () => {
+      const recorder = recorderRef.current
+      recorderRef.current = null
+      if (recorder && recorder.state !== 'idle') recorder.stop(null).catch(() => undefined)
+      preRef.current?.stop()
+      preRef.current = null
+      precorderTrackRef.current?.stop()
+      canvasRef.current?.stop()
+    },
+    [],
+  )
+  const recClock = (() => {
+    const t = Math.floor(recMs / 1000)
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+  })()
+
   /* ---------------- host camera ----------------
    * In a class the host's face rides inside the workspace picture; in a
    * meeting it is an ordinary camera like everybody else's, so the host
@@ -194,7 +378,7 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
       big={opts.big}
       style={opts.style}
       pinned={lay.layout === 'pin' && lay.pinned === p.identity}
-      onPin={() => pin(p.identity)}
+      onPin={tiles.length > 1 ? () => pin(p.identity) : undefined}
     />
   )
   // Speaker / pin: one large person, everyone else in a strip underneath.
@@ -235,7 +419,7 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
     <section className={`call${panel ? ' with-panel' : ''}`} onClick={(e) => {
       if (!(e.target as HTMLElement).closest('.call-pop, .call-pop-anchor')) closePops()
     }}>
-      <div className="call-stage">
+      <div className="call-stage" ref={stageRef}>
         {/* top overlay: what this call is, nothing else */}
         <header className="call-top">
           <div className="call-title">
@@ -245,6 +429,16 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
             </span>
           </div>
           <div className="call-top-right">
+          {recState !== 'idle' && (
+            <button className="call-chip rec" onClick={toggleRecording} title="Stop recording">
+              <i className="call-rec-dot" /> REC {recClock}
+            </button>
+          )}
+          {precorderOn && (
+            <button className="call-chip pre" onClick={() => saveClipRef.current(1)} title="Save the last minute (F8)">
+              <RecordIcon className="ico" /> Save last min
+            </button>
+          )}
           {!sharer && tiles.length > 1 && (
             <LayoutMenu
               layout={lay.layout}
@@ -316,7 +510,7 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
               return (
                 <>
                   {other ? (
-                    <PersonTile person={other} track={trackOf(other)} speaking={other.identity === speakingId} big />
+                    <PersonTile person={other} track={trackOf(other)} speaking={other.identity === speakingId} big onPin={() => pin(other.identity)} />
                   ) : (
                     <div className="call-waiting">
                       <div className="call-waiting-ring">{me && <Avatar name={me.name} />}</div>
@@ -329,7 +523,7 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
                   )}
                   {me && !hideMe && (other || me.camOn) && (
                     <div className={`call-self${other ? '' : ' solo'}`}>
-                      <PersonTile person={me} track={trackOf(me)} speaking={me.identity === speakingId} />
+                      <PersonTile person={me} track={trackOf(me)} speaking={me.identity === speakingId} onPin={other ? () => pin(me.identity) : undefined} />
                     </div>
                   )}
                 </>
@@ -423,6 +617,22 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
                 >
                   <ImageIcon className="ico" /> {room.background.mode === 'blur' ? 'Remove background blur' : 'Blur my background'}
                 </button>
+                {recordable && (
+                  <>
+                    <button onClick={() => { setMoreOpen(false); toggleRecording() }}>
+                      {recState === 'idle' ? <RecordIcon className="ico" /> : <StopIcon className="ico" />}
+                      {recState === 'idle' ? 'Start recording' : `Stop recording · ${recClock}`}
+                    </button>
+                    <button onClick={() => { setMoreOpen(false); void togglePrecorder() }}>
+                      <RecordIcon className="ico" /> {precorderOn ? 'Turn off precorder' : 'Turn on precorder'}
+                    </button>
+                    {precorderOn && (
+                      <button onClick={() => { setMoreOpen(false); saveClipRef.current(1) }}>
+                        <RecordIcon className="ico" /> Save the last minute
+                      </button>
+                    )}
+                  </>
+                )}
                 <button onClick={() => { setMoreOpen(false); toggle('notes') }}>
                   <NotesIcon className="ico" /> Meeting notes
                 </button>
@@ -471,6 +681,20 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
                   </span>
                   {p.handRaisedAt > 0 && <HandIcon className="ico xs" />}
                   {p.micOn ? <MicIcon className="ico xs" /> : <MicOffIcon className="ico xs muted" />}
+                  {tiles.length > 1 && tiles.some((t) => t.identity === p.identity) && (() => {
+                    const on = lay.layout === 'pin' && lay.pinned === p.identity
+                    return (
+                      <button
+                        className={`call-people-pin${on ? ' on' : ''}`}
+                        onClick={() => pin(p.identity)}
+                        aria-label={on ? `Unpin ${p.name}` : `Pin ${p.name}`}
+                        aria-pressed={on}
+                        title={on ? 'Unpin' : 'Pin to the main view'}
+                      >
+                        <PinIcon className="ico xs" /> {on ? 'Pinned' : 'Pin'}
+                      </button>
+                    )
+                  })()}
                 </li>
               ))}
             </ul>
@@ -491,6 +715,7 @@ export function MeetingScreen({ room, config, startedAt, onLeave }: Props) {
         </button>
       )}
 
+      {flashMsg && !notice && <div className="toast show">{flashMsg}</div>}
       {notice && (
         <div className="toast show" onClick={() => setNotice(null)}>
           {notice}

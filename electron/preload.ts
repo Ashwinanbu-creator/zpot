@@ -75,7 +75,7 @@ const api = {
    * file. Chunks go over as they are produced and are appended immediately.
    */
   recording: {
-    start: (meta: { className: string; code: string; container: 'mp4' | 'webm' }): Promise<RecordingTarget> =>
+    start: (meta: { className: string; code: string; container: 'mp4' | 'webm'; kind?: 'meeting' | 'class' }): Promise<RecordingTarget> =>
       ipcRenderer.invoke('bell:recording-start', meta),
     write: (chunk: Uint8Array): Promise<boolean> =>
       ipcRenderer.invoke('bell:recording-write', chunk),

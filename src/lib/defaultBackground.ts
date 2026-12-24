@@ -21,15 +21,46 @@ const NONE: SavedBackground = { mode: 'none', greenScreen: false }
 export const defaultBgStore = persisted<SavedBackground>('bell3.background', NONE, (v): v is SavedBackground => !!v && typeof v === 'object')
 export const useDefaultBackground = () => useStore(defaultBgStore)
 
-/* ---------------- built-in backgrounds (drawn, no files) ---------------- */
+/* ---------------- built-in backgrounds ----------------
+ * Real photos shipped in public/backgrounds (Unsplash License: free to use in
+ * an app, no credit needed). The gradient and shape are only a fallback, drawn
+ * if a photo ever fails to load, so a session never starts without one. */
 
-export const PRESETS: { id: string; name: string; stops: string[]; shape?: 'window' | 'shelf' | 'waves' }[] = [
-  { id: 'studio', name: 'Studio', stops: ['#2b2f3a', '#11131a'], shape: 'shelf' },
-  { id: 'office', name: 'Bright office', stops: ['#e9e4da', '#c9c1b2'], shape: 'window' },
-  { id: 'ocean', name: 'Ocean', stops: ['#0ea5e9', '#1e3a8a'], shape: 'waves' },
-  { id: 'sunset', name: 'Sunset', stops: ['#f97316', '#be185d'], shape: 'waves' },
-  { id: 'forest', name: 'Forest', stops: ['#4d7c0f', '#14532d'] },
+const photo = (file: string) => `${import.meta.env.BASE_URL}backgrounds/${file}`
+
+export const PRESETS: { id: string; name: string; src: string; stops: string[]; shape?: 'window' | 'shelf' | 'waves' }[] = [
+  { id: 'studio', name: 'Studio', src: photo('studio.jpg'), stops: ['#2b2f3a', '#11131a'], shape: 'shelf' },
+  { id: 'office', name: 'Bright office', src: photo('office.jpg'), stops: ['#e9e4da', '#c9c1b2'], shape: 'window' },
+  { id: 'ocean', name: 'Ocean', src: photo('ocean.jpg'), stops: ['#0ea5e9', '#1e3a8a'], shape: 'waves' },
+  { id: 'sunset', name: 'Sunset', src: photo('sunset.jpg'), stops: ['#f97316', '#be185d'], shape: 'waves' },
+  { id: 'forest', name: 'Forest', src: photo('forest.jpg'), stops: ['#4d7c0f', '#14532d'] },
 ]
+
+/** The preset's photo, for a tile's background-image. */
+export const presetPhoto = (id: string) => (PRESETS.find((x) => x.id === id) ?? PRESETS[0]).src
+
+function loadImage(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image()
+    img.decoding = 'async'
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('Could not load the background photo'))
+    img.src = src
+  })
+}
+
+/** The photo drawn to fill w×h (cropped from the centre, like object-fit: cover). */
+async function drawPhoto(id: string, w = 1280, h = 720): Promise<HTMLCanvasElement> {
+  const img = await loadImage(presetPhoto(id))
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight)
+  const dw = img.naturalWidth * scale
+  const dh = img.naturalHeight * scale
+  c.getContext('2d')!.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh)
+  return c
+}
 
 export function drawPreset(id: string, w = 1280, h = 720): HTMLCanvasElement {
   const p = PRESETS.find((x) => x.id === id) ?? PRESETS[0]
@@ -66,7 +97,11 @@ const toBlob = (c: HTMLCanvasElement) =>
   new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not draw the background'))), 'image/jpeg', 0.9))
 
 export async function presetBlob(id: string) {
-  return toBlob(drawPreset(id))
+  try {
+    return await toBlob(await drawPhoto(id))
+  } catch {
+    return toBlob(drawPreset(id))
+  }
 }
 
 /** A picked photo, scaled to at most 1280 px wide, as a data URL to store. */

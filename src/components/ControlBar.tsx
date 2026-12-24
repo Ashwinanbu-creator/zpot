@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { EmojiPicker } from './EmojiPicker'
+import { useMobileWeb } from '../lib/mobile'
 import type { BackgroundChoice } from '../lib/background'
 import type { ChromaSettings } from '../lib/chromaKey'
 import type { Role } from '../types'
@@ -9,6 +10,8 @@ import {
   CamIcon,
   CamOffIcon,
   CaptionIcon,
+  CloseIcon,
+  MenuIcon,
   ExpandIcon,
   GreenScreenIcon,
   HangUpIcon,
@@ -202,6 +205,8 @@ export function ControlBar({
     }
   }, [openPop])
 
+  const phone = useMobileWeb()
+  const [moreOpen, setMoreOpen] = useState(false)
   const isHost = role === 'host'
   const recording = recorder !== 'idle'
   /**
@@ -211,16 +216,8 @@ export function ControlBar({
    */
   const canPickSubtitle = captionsOn && !!onSubtitleLang && !!subtitleLanguages?.length
 
-  return (
-    <div className={`controls${horizontal ? ' horizontal' : ''}`}>
-      {classPaused && !isHost && (
-        <div className="rec-status held">
-          <PauseIcon className="ico xs" />
-          <span>The class is paused</span>
-        </div>
-      )}
-
-      <div className="ctl-grid">
+  const micCam = (
+    <>
         <button
           className={`ctl${micOn ? ' on' : ' off'}`}
           onClick={onToggleMic}
@@ -239,6 +236,10 @@ export function ControlBar({
           Camera
         </button>
 
+    </>
+  )
+  const reactBtn = (
+    <>
         {onReaction && (
           <div className="ctl-pop" ref={openPop === 'react' ? popRef : undefined}>
             <button
@@ -265,6 +266,10 @@ export function ControlBar({
           </div>
         )}
 
+    </>
+  )
+  const extras = (
+    <>
         {onShareScreen && (
           <button
             className={`ctl${screenSharing ? ' on' : ''}`}
@@ -612,6 +617,10 @@ export function ControlBar({
           </button>
         )}
 
+    </>
+  )
+  const leaveBtn = (
+    <>
         {onLeave && (
           <button
             className="ctl hangup"
@@ -623,6 +632,79 @@ export function ControlBar({
             {isHost ? (ending ? 'Ending…' : 'End class') : 'Leave'}
           </button>
         )}
+    </>
+  )
+
+  if (phone) {
+    /* Phones: one thumb-sized row, everything else behind the menu button. */
+    return (
+      <div className="controls phone-controls">
+        {classPaused && !isHost && (
+          <div className="rec-status held">
+            <PauseIcon className="ico xs" />
+            <span>The class is paused</span>
+          </div>
+        )}
+        <div className="ctl-grid ctl-row">
+          {micCam}
+          {reactBtn}
+          <button
+            className={`ctl${moreOpen ? ' on' : ''}`}
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+            aria-haspopup="dialog"
+            title="More controls"
+          >
+            <MenuIcon />
+            Menu
+          </button>
+          {leaveBtn}
+        </div>
+        {moreOpen && (
+          <>
+            <div className="phone-sheet-scrim" onClick={() => setMoreOpen(false)} />
+            <div className="phone-sheet" role="dialog" aria-label="More controls">
+              <div className="phone-sheet-head">
+                <strong>More</strong>
+                <button className="phone-sheet-x" onClick={() => setMoreOpen(false)} aria-label="Close">
+                  <CloseIcon />
+                </button>
+              </div>
+              <div className="ctl-grid">
+                {extras}
+                {!horizontal && onToggleHand && (
+                  <button
+                    className={`ctl hand${handRaised ? ' on' : ''}`}
+                    onClick={() => { onToggleHand(); setMoreOpen(false) }}
+                    aria-pressed={handRaised}
+                    title={handRaised ? 'Put your hand down' : 'Let the host know you have something to say'}
+                  >
+                    <span className="hand-emoji" aria-hidden="true">🖐️</span>
+                    {handRaised ? 'Hand up' : 'Raise hand'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className={`controls${horizontal ? ' horizontal' : ''}`}>
+      {classPaused && !isHost && (
+        <div className="rec-status held">
+          <PauseIcon className="ico xs" />
+          <span>The class is paused</span>
+        </div>
+      )}
+
+      <div className="ctl-grid">
+        {micCam}
+        {reactBtn}
+        {extras}
+        {leaveBtn}
       </div>
     </div>
   )

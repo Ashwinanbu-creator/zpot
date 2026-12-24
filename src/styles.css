@@ -4299,6 +4299,11 @@ html[data-theme='light'] .m3-dock .m3-pop {
 }
 .call-chip:hover { background: rgba(255, 255, 255, .14); }
 .call-chip .ico { width: 15px; height: 15px; }
+.call-chip.rec { background: rgba(229, 57, 53, .9); color: #fff; font-variant-numeric: tabular-nums; }
+.call-chip.rec:hover { background: rgb(229, 57, 53); }
+.call-chip.pre { background: rgba(255, 255, 255, .1); }
+.call-rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; display: inline-block; animation: call-rec-blink 1.2s ease-in-out infinite; }
+@keyframes call-rec-blink { 50% { opacity: .25; } }
 
 /* tiles */
 .call .m3-tile {
@@ -5123,7 +5128,14 @@ html[data-theme='light'] .w3 .w3-dock-pop { background: rgba(255, 255, 255, .97)
 .call-focus-strip .m3-tile-avatar .avatar { width: 44px; height: 44px; font-size: 16px; }
 .call-focus-strip .m3-tile-name { left: 6px; bottom: 6px; font-size: 11px; padding: 2px 8px; }
 .m3-tile-pin { position: absolute; top: 8px; right: 8px; z-index: 2; width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; opacity: 0; transition: opacity .15s; cursor: pointer; backdrop-filter: blur(6px); }
+/* Always visible so people can find it; brighter on hover or when pinned. */
+.m3-tile-pin { opacity: .72; }
 .m3-tile:hover .m3-tile-pin, .m3-tile.pinned .m3-tile-pin, .m3-tile-pin:focus-visible { opacity: 1; }
+.m3-tile-pin:hover { background: rgba(0, 0, 0, .75); }
+.call-people-pin { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--s-line, #2c3036); background: transparent; color: var(--s-text, #e6e8eb); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.call-people-pin:hover { background: var(--s-raised, #262a30); }
+.call-people-pin.on { background: var(--accent); border-color: transparent; color: #fff; }
+.call-people .call-people-pin .ico.xs { width: 14px; height: 14px; color: currentColor; }
 .m3-tile.pinned .m3-tile-pin { background: var(--accent); }
 .call-layout-anchor { position: relative; }
 .call-layout-btn { gap: 6px; }

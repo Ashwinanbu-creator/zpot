@@ -95,7 +95,7 @@ export function RecordingsPage({ folder, onChangeFolder }: { folder: string; onC
               <span className="s-rec-tab-ico rec"><span /></span>
               <span className="s-rec-tab-text">
                 <strong>Recorded <em>{counts.class}</em></strong>
-                <small>Full sessions you recorded with Record</small>
+                <small>Full meetings and classes you recorded</small>
               </span>
             </button>
             <button role="tab" aria-selected={kind === 'clip'} className={kind === 'clip' ? 'on' : ''} onClick={() => setKind('clip')}>
@@ -111,7 +111,7 @@ export function RecordingsPage({ folder, onChangeFolder }: { folder: string; onC
             <div className="s-rec-explain">
               <ClockIcon className="ico" />
               <span>
-                During a class, Zpot quietly keeps the last {MAX_CLIP_MINUTES} minutes. Press <kbd>F8</kbd> to save the last minute, or <kbd>⌘2</kbd>–<kbd>⌘{MAX_CLIP_MINUTES}</kbd> for
+                With the precorder on in a meeting or class, Zpot quietly keeps the last {MAX_CLIP_MINUTES} minutes. Press <kbd>F8</kbd> to save the last minute, or <kbd>⌘2</kbd>–<kbd>⌘{MAX_CLIP_MINUTES}</kbd> for
                 the last 2–{MAX_CLIP_MINUTES} minutes (also in the Clip menu). Each clip lands here.
               </span>
             </div>
@@ -144,7 +144,7 @@ export function RecordingsPage({ folder, onChangeFolder }: { folder: string; onC
                 <span>
                   {kind === 'clip'
                     ? `In a class, press F8 or ⌘2–⌘${MAX_CLIP_MINUTES} to save the last few minutes.`
-                    : 'Press Record in a class and the full session appears here.'}
+                    : 'Press Record in a meeting or class and the full session appears here.'}
                 </span>
               </div>
             </section>
@@ -157,7 +157,14 @@ export function RecordingsPage({ folder, onChangeFolder }: { folder: string; onC
                     <span className="s-rec-play">
                       <PlayIcon className="ico" />
                     </span>
-                    {r.clip && <span className="s-badge violet s-rec-tag">Clip</span>}
+                    {(() => {
+                      const k = r.kind ?? (r.clip ? 'clip' : 'class')
+                      return (
+                        <span className={`s-badge s-rec-tag ${k === 'clip' ? 'violet' : k === 'meeting' ? 'blue' : 'green'}`}>
+                          {k === 'clip' ? 'Clip' : k === 'meeting' ? 'Meeting' : 'Class'}
+                        </span>
+                      )
+                    })()}
                   </button>
                   <div className="s-rec-meta">
                     <strong title={r.name}>{prettyName(r.name)}</strong>

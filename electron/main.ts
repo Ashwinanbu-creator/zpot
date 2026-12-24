@@ -975,12 +975,15 @@ async function startRecording(meta: {
   className: string
   code: string
   container?: 'mp4' | 'webm'
+  kind?: 'meeting' | 'class'
 }) {
   // One at a time. A second start would orphan the first file handle and leave
   // a half-written recording nobody ever closes.
   if (recording) throw new Error('A recording is already running.')
   const folder = await readyRecordingsFolder()
-  const name = `Zpot - ${safeFilePart(meta.className)} - ${safeFilePart(meta.code, 12)} - ${stamp()}`
+  // "Zpot meeting - …" vs "Zpot - …": the Recordings page tells them apart by name.
+  const label = meta.kind === 'meeting' ? 'Zpot meeting' : 'Zpot'
+  const name = `${label} - ${safeFilePart(meta.className)} - ${safeFilePart(meta.code, 12)} - ${stamp()}`
   // Named after the container the renderer's MediaRecorder actually accepted,
   // not after a guess: a .mp4 holding WebM bytes is worse than either.
   const ext = meta.container === 'webm' ? 'webm' : 'mp4'
@@ -1247,6 +1250,7 @@ function wireIpc() {
           modifiedAt: stat.mtimeMs,
           vttUrl: hasVtt ? pathToFileURL(vtt).href : null,
           clip: /clip/i.test(name),
+          kind: /clip/i.test(name) ? 'clip' : /^zpot meeting\b/i.test(name) ? 'meeting' : 'class',
         })
       } catch {
         /* vanished between readdir and stat */
@@ -1405,7 +1409,7 @@ function wireIpc() {
     autoUpdater.quitAndInstall(true, true)
   })
 
-  ipcMain.handle('bell:recording-start', (_e, meta: { className: string; code: string }) =>
+  ipcMain.handle('bell:recording-start', (_e, meta: { className: string; code: string; container?: 'mp4' | 'webm'; kind?: 'meeting' | 'class' }) =>
     startRecording(meta),
   )
   ipcMain.handle('bell:recording-write', (_e, chunk: Uint8Array) => writeRecording(chunk))

@@ -59,7 +59,7 @@ export type RecordingResult = { path: string; bytes: number; vttPath: string | n
  */
 export type RecordingApi = {
   /** `container` is whichever MediaRecorder accepted, so the file is named honestly. */
-  start(meta: { className: string; code: string; container: 'mp4' | 'webm' }): Promise<RecordingTarget>
+  start(meta: { className: string; code: string; container: 'mp4' | 'webm'; kind?: 'meeting' | 'class' }): Promise<RecordingTarget>
   write(chunk: Uint8Array): Promise<boolean>
   stop(args: { vtt: string | null }): Promise<RecordingResult | null>
   cancel(): Promise<void>
@@ -93,6 +93,8 @@ export type RecordingFile = {
   modifiedAt: number
   vttUrl: string | null
   clip: boolean
+  /** From the file name: a meeting recording, a class recording, or a precorder clip. */
+  kind?: 'meeting' | 'class' | 'clip'
 }
 
 /** A screen or window offered by Zpot's own share picker. */

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Zpot</string>
+    <string name="title_activity_main">Zpot</string>
+    <string name="package_name">com.zohocorp.zpot</string>
+    <string name="custom_url_scheme">com.zohocorp.zpot</string>
+</resources>

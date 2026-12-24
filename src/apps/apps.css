@@ -13,8 +13,10 @@
 
 .a-check {
   flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  box-sizing: border-box;
   border-radius: 50%;
   border: 1.75px solid var(--s-line-strong);
   display: grid;
@@ -24,8 +26,10 @@
   transition: background .12s, border-color .12s, color .12s;
 }
 .a-check .ico {
-  width: 12px;
-  height: 12px;
+  display: block;
+  width: 13px;
+  height: 13px;
+  margin: 0;
   stroke-width: 2.5;
 }
 .a-check:hover {
@@ -1050,3 +1054,83 @@ html[data-theme='dark'] .a-g-tag { color: #8ab4f8; }
 }
 .a-g-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; color: var(--s-text-2); cursor: pointer; line-height: 1.45; }
 .a-g-check input { margin-top: 2px; accent-color: var(--s-accent); width: 16px; height: 16px; flex: 0 0 auto; }
+
+/* ================================================================== */
+/* Fit Tasks, Calendar and Notes to the window                         */
+/* ================================================================== */
+
+/* Note editor: `.shell input` (0,1,1) was beating `.a-editor-title`, so the
+   title came out at body size with the focus ring around it. */
+.a-editor .a-editor-title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+}
+.a-editor .a-editor-title:focus,
+.a-editor .a-editor-body:focus {
+  outline: none;
+  box-shadow: none;
+}
+.a-editor .a-editor-body {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* Tasks: a list reads best at a comfortable width, centred. */
+.s-workspace-window > .s-page.a-tasks {
+  max-width: 980px;
+  margin-inline: auto;
+}
+
+@media (min-width: 721px) {
+  /* Calendar and Notes use the whole window, edge to edge. */
+  .s-workspace-window:not(.is-floating) > .s-page.a-cal,
+  .s-workspace-window:not(.is-floating) > .s-page.a-notes {
+    max-width: none;
+    width: 100%;
+  }
+
+  /* Calendar: the month grid grows to fill the height of the window. */
+  .s-workspace-window:not(.is-floating) > .s-page.a-cal {
+    min-height: calc(100vh - 64px);
+    padding-bottom: 24px;
+  }
+  .s-workspace-window:not(.is-floating) .a-cal-wrap {
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .s-workspace-window:not(.is-floating) .a-cal-card {
+    min-height: 0;
+    padding: 18px 20px 20px;
+  }
+  .s-workspace-window:not(.is-floating) .a-cal-nav h2 { font-size: 21px; }
+  .s-workspace-window:not(.is-floating) .a-cal-grid {
+    flex: 1;
+    grid-template-rows: auto;
+    grid-auto-rows: minmax(92px, 1fr);
+  }
+  .s-workspace-window:not(.is-floating) .a-cal-day {
+    min-height: 0;
+    padding: 8px;
+  }
+  .s-workspace-window:not(.is-floating) .a-cal-dow {
+    padding: 10px 12px;
+    font-size: 11.5px;
+  }
+  .s-workspace-window:not(.is-floating) .a-agenda {
+    align-self: start;
+    max-height: calc(100vh - 210px);
+    overflow: auto;
+  }
+
+  /* Notes: list and editor run to the bottom of the window. */
+  .s-workspace-window:not(.is-floating) .a-notes-wrap {
+    grid-template-columns: 320px minmax(0, 1fr);
+    flex: none; /* flex: 1 in a column with auto height collapsed it to min-height */
+    height: calc(100vh - 190px);
+    min-height: 440px;
+  }
+}

@@ -139,12 +139,12 @@ async function usableDir(ask: boolean): Promise<DirHandle | null> {
 }
 
 /** `Zpot - Booking reading class 4F7K2M - 22 Sep 14-05.mp4` */
-function autoName(meta: { className: string; code: string; container: string }, kind: 'class' | 'clip') {
+function autoName(meta: { className: string; code: string; container: string; kind?: 'meeting' | 'class' }, kind: 'class' | 'clip') {
   const safe = `${meta.className} ${meta.code}`.replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim()
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   const stamp = `${pad(d.getDate())} ${d.toLocaleString('en', { month: 'short' })} ${pad(d.getHours())}-${pad(d.getMinutes())}`
-  const label = kind === 'clip' ? 'clip ' : ''
+  const label = kind === 'clip' ? 'clip ' : meta.kind === 'meeting' ? 'meeting ' : ''
   return `Zpot ${label}- ${safe} - ${stamp}.${meta.container}`
 }
 
@@ -156,7 +156,7 @@ function autoName(meta: { className: string; code: string; container: string }, 
  * so the feature degrades to what it did before rather than failing.
  */
 async function openTarget(
-  meta: { className: string; code: string; container: 'mp4' | 'webm' },
+  meta: { className: string; code: string; container: 'mp4' | 'webm'; kind?: 'meeting' | 'class' },
   kind: 'class' | 'clip',
 ): Promise<SaveFileHandle> {
   const dir = await usableDir(true)
@@ -213,7 +213,7 @@ function offerDownload(name: string, text: string) {
 }
 
 const browserRecording = {
-  async start(meta: { className: string; code: string; container: 'mp4' | 'webm' }): Promise<RecordingTarget> {
+  async start(meta: { className: string; code: string; container: 'mp4' | 'webm'; kind?: 'meeting' | 'class' }): Promise<RecordingTarget> {
     if (webRecording) throw new Error('A recording is already running.')
     // Named and placed by Zpot when a folder has been chosen; a dialog only if
     // one has not. The host presses Record and goes back to teaching.

@@ -7,7 +7,7 @@ anything. The Google Calendar API is free.
 
 > **Zpot's live setup (done 23 Dec 2026):** project **zpot-c6cfb** (the Firebase project) under
 > veeramanisuganya80@gmail.com. The Calendar API is enabled. The consent screen is **In production**, External.
-> The web client is `265163033316-av5d…` and the desktop client is `265163033316-ec4g…`.
+> The web client is `265163033316-jqq2…` (made 23 Dec; the older `av5d…` was deleted) and the desktop client is `265163033316-ec4g…`.
 > Keep it **In production**. Switching to Testing would also block Zpot's Firebase Google login for anyone not on the test list.
 
 ## 1. Project and API
