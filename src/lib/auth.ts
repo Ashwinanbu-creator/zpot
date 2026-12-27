@@ -1,148 +1,191 @@
-import { initializeApp } from 'firebase/app'
-import {
-  browserLocalPersistence,
-  createUserWithEmailAndPassword,
-  initializeAuth,
-  onAuthStateChanged,
-  reload,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signOut,
-  updateProfile,
-  type User,
-} from 'firebase/auth'
 import type { Profile } from '../types'
 
-// Firebase client identifiers are public. Firebase validates the account session.
-const app = initializeApp({
-  apiKey: 'AIzaSyDc1_3tQnTqEhIYtNQRDONVY39SVVHH_As',
-  authDomain: 'zpot-c6cfb.firebaseapp.com',
-  projectId: 'zpot-c6cfb',
-  appId: '1:265163033316:web:6da0dd448c026904097af1',
-})
-const auth = initializeAuth(app, { persistence: browserLocalPersistence })
+/*
+ * Zpot accounts live in Catalyst Authentication.
+ *
+ * Signing in happens on Zpot's Catalyst login page (auth.html on the project's
+ * web hosting domain), which can see the Catalyst session. It hands the result
+ * back to the Zpot server, which issues a Zpot session the apps keep here.
+ *
+ * - Website (same domain as the login page): the page is opened in place and
+ *   writes the session straight into localStorage, then comes back.
+ * - Desktop app: the main process opens the login page in a window and returns
+ *   a one-time code when it finishes.
+ * - Phone app: the login page opens in the system browser and returns the code
+ *   through the zpot:// link.
+ *
+ * A one-time code is redeemed with a secret verifier only this app instance
+ * holds (PKCE), so a code caught on the way back is useless to anyone else.
+ */
 
-function profileOf(user: User): Profile {
-  const email = user.email!.toLowerCase()
-  return { email, name: user.displayName || email.split('@')[0], savedAt: Date.now() }
+export const LOGIN_PAGE: string = import.meta.env.VITE_ZPOT_LOGIN_PAGE ||
+  'https://zpot-60088527616.development.catalystserverless.in/app/auth.html'
+const STORAGE_KEY = 'zpotAccount'
+const REFRESH_MS = 10 * 60_000
+
+type Stored = { session: string; id: string; profile: Profile; isAdmin?: boolean; checkedAt: number }
+export type Account = { id: string; profile: Profile }
+
+/** How a native shell opens the login page: given its URL, resolves with the one-time code. */
+export type SignInOpener = { returnTo: 'desktop' | 'phone'; open: (url: string) => Promise<string>; signOut?: () => Promise<void> | void }
+let opener: SignInOpener | null = null
+export function setSignInOpener(next: SignInOpener | null) { opener = next }
+
+function desktopOpener(): SignInOpener | null {
+  const bell = window.bell as unknown as { signIn?: (url: string) => Promise<string>; signOut?: () => Promise<void> } | undefined
+  return bell?.signIn ? { returnTo: 'desktop', open: (url) => bell.signIn!(url), signOut: () => bell.signOut?.() } : null
 }
 
-export function observeAccount(callback: (account: { id: string; profile: Profile } | null) => void) {
-  let checking = false
-  let stopped = false
-  const checkSession = async () => {
-    const user = auth.currentUser
-    if (stopped || checking || !user?.emailVerified) return
-    checking = true
-    try {
-      await reload(user)
-    } catch (error) {
-      const code = (error as { code?: string }).code
-      if (auth.currentUser === user && ['auth/user-not-found', 'auth/user-disabled', 'auth/user-token-expired', 'auth/invalid-user-token'].includes(code ?? '')) {
-        await signOut(auth)
-      }
-    } finally {
-      checking = false
-    }
+async function apiOrigin(): Promise<string> {
+  try {
+    const config = await window.bell?.getConfig()
+    if (config?.tokenEndpoint) return config.tokenEndpoint.replace(/\/$/, '')
+  } catch { /* fall through */ }
+  return (import.meta.env.VITE_ZPOT_API_ORIGIN || window.location.origin).replace(/\/$/, '')
+}
+
+class AccountError extends Error {
+  constructor(message: string, readonly status = 0) { super(message) }
+}
+
+async function api<T>(path: string, body?: unknown, session?: string): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${await apiOrigin()}/account/${path}`, {
+      method: 'POST',
+      // Plain text and the session in the body keep this a "simple" request with
+      // no CORS preflight (see api.ts).
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ ...(body as object ?? {}), ...(session ? { session } : null) }),
+      cache: 'no-store',
+    })
+  } catch {
+    throw new AccountError('Could not reach Zpot sign-in. Check your connection and try again.')
   }
-  const check = () => { void checkSession().catch(() => undefined) }
-  const stop = onAuthStateChanged(auth, (user) => {
-    callback(user?.emailVerified && user.email ? { id: user.uid, profile: profileOf(user) } : null)
-    check()
-  })
-  const timer = window.setInterval(check, 60_000)
+  const payload = await response.json().catch(() => null)
+  if (!response.ok || !payload) throw new AccountError(payload?.error || 'Could not complete sign-in. Try again.', response.status)
+  return payload as T
+}
+
+/* ------------------------------------------------------------------ *
+ * Stored session
+ * ------------------------------------------------------------------ */
+
+function read(): Stored | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+    return value?.session && value?.profile?.email ? value : null
+  } catch {
+    return null
+  }
+}
+
+const listeners = new Set<(account: Account | null) => void>()
+function current(): Account | null {
+  const stored = read()
+  return stored ? { id: stored.id, profile: stored.profile } : null
+}
+function emit() { const account = current(); for (const fn of listeners) fn(account) }
+
+type Issued = { session: string; id: string; profile: Profile; isAdmin?: boolean }
+function save(issued: Issued): Account {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...issued, checkedAt: Date.now() } satisfies Stored))
+  emit()
+  return { id: issued.id, profile: issued.profile }
+}
+function clear() {
+  if (localStorage.getItem(STORAGE_KEY) === null) return
+  localStorage.removeItem(STORAGE_KEY)
+  emit()
+}
+
+let refreshing: Promise<void> | null = null
+function refresh(force = false) {
+  const stored = read()
+  if (!stored || refreshing || (!force && Date.now() - stored.checkedAt < 60_000)) return refreshing
+  refreshing = api<Issued>('refresh', {}, stored.session)
+    .then((issued) => { if (read()?.session === stored.session) save(issued) })
+    .catch((error) => {
+      // Only a definite "no" signs out: offline or a sleeping server keeps the session.
+      if (error instanceof AccountError && error.status === 401 && read()?.session === stored.session) clear()
+    })
+    .finally(() => { refreshing = null })
+  return refreshing
+}
+
+export function observeAccount(callback: (account: Account | null) => void) {
+  listeners.add(callback)
+  setTimeout(() => callback(current()), 0)
+  void refresh(true)
+  const check = () => { void refresh() }
+  const onStorage = (event: StorageEvent) => { if (event.key === STORAGE_KEY) callback(current()) }
+  const timer = window.setInterval(() => void refresh(true), REFRESH_MS)
   window.addEventListener('focus', check)
   window.addEventListener('online', check)
+  window.addEventListener('storage', onStorage)
   return () => {
-    stopped = true
-    stop()
+    listeners.delete(callback)
     window.clearInterval(timer)
     window.removeEventListener('focus', check)
     window.removeEventListener('online', check)
+    window.removeEventListener('storage', onStorage)
   }
 }
 
+/** The Zpot session, for requests to the Zpot server (sent in the JSON body as `session`). */
 export async function accountToken() {
-  const user = auth.currentUser
-  if (!user?.emailVerified) throw new Error('Sign in to continue.')
-  return user.getIdToken()
+  const stored = read()
+  if (!stored) throw new Error('Sign in to continue.')
+  return stored.session
 }
 
-export class VerificationNeeded extends Error {}
+/* ------------------------------------------------------------------ *
+ * Sign up, sign in, sign out
+ * ------------------------------------------------------------------ */
 
-const nextSend = new Map<string, number>()
+const b64url = (bytes: ArrayBuffer | Uint8Array) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 
-async function sendVerification(user: User) {
-  const seconds = Math.ceil(((nextSend.get(user.uid) ?? 0) - Date.now()) / 1000)
-  if (seconds > 0) throw new VerificationNeeded(`Check your inbox and spam folder. You can resend in ${seconds}s.`)
-  try {
-    await sendEmailVerification(user)
-    nextSend.set(user.uid, Date.now() + 60_000)
-  } catch (error) {
-    const code = (error as { code?: string }).code
-    const reason = code === 'auth/too-many-requests' || code === 'auth/quota-exceeded'
-      ? 'Firebase has limited email requests. Try again later.'
-      : code === 'auth/network-request-failed'
-        ? 'Check your connection and try again.'
-        : 'Use Resend verification email to try again.'
-    throw new VerificationNeeded(`Could not confirm sending the verification email. ${reason}`)
+/** Creates the account; Catalyst emails a link where the person sets their password. */
+export async function registerAccount(name: string, email: string) {
+  await api('signup', { name, email })
+}
+
+export async function signIntoAccount(): Promise<Account> {
+  if (!LOGIN_PAGE) throw new AccountError('Sign-in is not set up in this build of Zpot.')
+  const native = opener ?? desktopOpener()
+  if (!native) {
+    // Website: open the login page in place; it signs this site in and comes back.
+    const url = new URL(LOGIN_PAGE)
+    url.searchParams.set('mode', 'web')
+    url.searchParams.set('back', window.location.href)
+    window.location.assign(url.toString())
+    return new Promise<Account>(() => {})
   }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)))
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
+  const url = new URL(LOGIN_PAGE)
+  url.searchParams.set('mode', 'app')
+  url.searchParams.set('challenge', challenge)
+  url.searchParams.set('return', native.returnTo)
+  const code = await native.open(url.toString())
+  return save(await api<Issued>('exchange', { code, verifier }))
 }
 
-export async function registerAccount(name: string, email: string, password: string) {
-  const { user } = await createUserWithEmailAndPassword(auth, email, password)
-  try {
-    // A display-name update failure must not block the verification email.
-    const profileSaved = updateProfile(user, { displayName: name }).then(() => true, () => false)
-    await sendVerification(user)
-    return await profileSaved
-  } finally {
-    await signOut(auth)
-  }
+export async function signOutAccount() {
+  clear()
+  await (opener ?? desktopOpener())?.signOut?.()
 }
-
-export async function signIntoAccount(email: string, password: string, resend = false) {
-  const { user } = await signInWithEmailAndPassword(auth, email, password)
-  if (!user.emailVerified) {
-    try {
-      await reload(user)
-      if (!user.emailVerified) {
-        if (resend) {
-          await sendVerification(user)
-          throw new VerificationNeeded('Verification requested. Check your inbox and spam folder, then sign in.')
-        }
-        throw new VerificationNeeded('Verify your email before signing in. Check your inbox and spam folder or request another link.')
-      }
-    } finally {
-      if (!user.emailVerified) await signOut(auth)
-    }
-  }
-  return { id: user.uid, profile: profileOf(user) }
-}
-
-export const signOutAccount = () => signOut(auth)
-export const resetAccountPassword = (email: string) => sendPasswordResetEmail(auth, email)
 
 export async function renameAccount(name: string, email: string) {
-  const user = auth.currentUser
-  if (!user?.emailVerified || user.email?.toLowerCase() !== email.trim().toLowerCase()) {
-    throw new Error('Sign in with the verified account before editing your profile.')
+  const stored = read()
+  if (!stored || stored.profile.email !== email.trim().toLowerCase()) {
+    throw new Error('Sign in with your account before editing your profile.')
   }
-  await updateProfile(user, { displayName: name })
-  return profileOf(user)
+  return save(await api<Issued>('name', { name }, stored.session)).profile
 }
 
 export function accountError(error: unknown): string {
-  const code = (error as { code?: string } | null)?.code
-  switch (code) {
-    case 'auth/email-already-in-use': return 'This email already has a Zpot account. Sign in instead.'
-    case 'auth/invalid-credential':
-    case 'auth/user-not-found':
-    case 'auth/wrong-password': return 'The email or password is incorrect.'
-    case 'auth/weak-password': return 'Choose a stronger password.'
-    case 'auth/network-request-failed': return 'Could not reach Zpot sign-in. Check your connection and try again.'
-    case 'auth/too-many-requests': return 'Too many attempts. Wait a few minutes and try again.'
-    default: return !code && error instanceof Error ? error.message : 'Could not complete sign-in. Try again.'
-  }
+  if (error instanceof Error && /(^|: )cancelled$/.test(error.message)) return 'Sign-in was closed before it finished.'
+  return error instanceof Error && error.message ? error.message : 'Could not complete sign-in. Try again.'
 }

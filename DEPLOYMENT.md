@@ -1,3 +1,38 @@
+# Put Zpot online (Catalyst)
+
+Zpot runs on Zoho Catalyst, project **Zpot** (ID 72877000000199053, org 60088527616, Development):
+
+| Piece | Where |
+|---|---|
+| Website + login page (`auth.html`) | Web Client Hosting: https://zpot-60088527616.development.catalystserverless.in/app/ |
+| Meeting / account server (`server/`) | AppSail `zpot`: https://zpot-50049520573.development.catalystappsail.in |
+| Meetings and attendee lists | Data Store tables `ZpotMeetings`, `ZpotRoster` |
+| Accounts | Catalyst Authentication (embedded login) |
+| Video | LiveKit Cloud (Catalyst cannot host a media server) |
+
+## Deploy
+
+1. Once: `cp .env.catalyst.example .env.catalyst` and `cp server/.env.deploy.example server/.env.deploy`,
+   then fill in `server/.env.deploy` (LiveKit pair, `BELL_HOST_KEY`, `ZPOT_SESSION_SECRET`,
+   optional `ZPOT_ADMIN_EMAIL`). Never commit either file.
+2. `npm run deploy:catalyst` builds the website, stages it in `catalyst-client/`, stages only the
+   server code in `catalyst-appsail/`, merges the secrets into AppSail's config for the length of
+   the deploy, and deploys both. `CATALYST_ONLY=appsail:zpot` or `CATALYST_ONLY=client` deploys one.
+
+## How sign-in works
+
+Sign-up asks for name and email; Catalyst emails a link to set the password. Sign-in happens on
+`auth.html`, which turns the Catalyst session into a Zpot session at `/account/*` on the server.
+The desktop app opens that page in its own window, the phone app in the browser (back via
+`zpot://auth`); both redeem a one-time code bound to a PKCE verifier. Apps send plain-text JSON
+so their requests need no CORS preflight (the Catalyst gateway refuses the desktop's file:// origin).
+Use a different email for Zpot than the Catalyst console login: Catalyst does not treat project
+admins as app users.
+
+---
+
+# Previous hosting (Render), kept for reference
+
 # Zpot web and desktop
 
 Node 24 or later runs the API and serves dist-web at the same origin. Use one API instance.

@@ -1352,7 +1352,7 @@ function SettingsPage({
               {counts.rooms} saved {counts.rooms === 1 ? 'room' : 'rooms'}
 
             </p>
-            <p className="s-hint">Web app · <a href="https://zpot-app.onrender.com/" target="_blank" rel="noreferrer">zpot-app.onrender.com</a></p>
+            <p className="s-hint">Web app · <a href="https://zpot-60088527616.development.catalystserverless.in/app/" target="_blank" rel="noreferrer">zpot on Catalyst</a></p>
             {config && <p className="s-hint">Meeting API · {config.tokenEndpoint}</p>}
             <p className="s-hint">Tasks, notes, calendar and rooms are kept on this computer only.</p>
           </section>

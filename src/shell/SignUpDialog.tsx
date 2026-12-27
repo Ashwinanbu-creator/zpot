@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Logo } from '../components/Logo'
 import { ArrowRightIcon } from '../components/Icons'
-import { VerificationNeeded, accountError, registerAccount, resetAccountPassword, signIntoAccount } from '../lib/auth'
+import { accountError, registerAccount, signIntoAccount } from '../lib/auth'
 import type { Profile } from '../types'
 
-type Mode = 'sign-in' | 'sign-up' | 'reset'
+type Mode = 'sign-in' | 'sign-up'
 
 export function SignUpDialog({
   emailDomain,
@@ -15,22 +15,20 @@ export function SignUpDialog({
 }: {
   emailDomain: string
   reason: string
-  initialMode: Exclude<Mode, 'reset'>
+  initialMode: Mode
   onSaved: (account: { id: string; profile: Profile }) => void
   onCancel: () => void
 }) {
   const [mode, setMode] = useState<Mode>(initialMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const title = mode === 'sign-up' ? 'Sign up' : mode === 'sign-in' ? 'Sign in' : 'Reset password'
+  const title = mode === 'sign-up' ? 'Sign up' : 'Sign in'
 
   function changeMode(next: Mode) {
     setMode(next)
-    setPassword('')
     setNotice('')
     setError('')
   }
@@ -46,43 +44,31 @@ export function SignUpDialog({
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy) return
-    const address = email.trim().toLowerCase()
-    const domain = emailDomain.replace(/^@/, '').toLowerCase()
     setError('')
     setNotice('')
-    if (domain && !address.endsWith(`@${domain}`)) {
-      setError(`Use your @${domain} address.`)
-      return
+    if (mode === 'sign-up') {
+      const address = email.trim().toLowerCase()
+      const domain = emailDomain.replace(/^@/, '').toLowerCase()
+      if (domain && !address.endsWith(`@${domain}`)) {
+        setError(`Use your @${domain} address.`)
+        return
+      }
+      if (name.trim().length < 2) {
+        setError('Enter your full name.')
+        return
+      }
     }
-    if (mode === 'sign-up' && name.trim().length < 2) {
-      setError('Enter your full name.')
-      return
-    }
-
-    const resend = (event.nativeEvent as SubmitEvent).submitter?.id === 'resend-verification'
     setBusy(true)
     try {
       if (mode === 'sign-up') {
-        const saved = await registerAccount(name.trim(), address, password)
+        await registerAccount(name.trim(), email.trim().toLowerCase())
         changeMode('sign-in')
-        setNotice((saved ? '' : 'Your display name could not be saved. ') + 'Check your inbox and spam folder for the verification link, then sign in.')
-      } else if (mode === 'reset') {
-        await resetAccountPassword(address)
-        changeMode('sign-in')
-        setNotice('If this email has an account, a password reset link is on its way.')
+        setNotice('Check your inbox (and spam folder) for the email from Zpot. Set your password from its link, then sign in.')
       } else {
-        onSaved(await signIntoAccount(address, password, resend))
+        onSaved(await signIntoAccount())
       }
     } catch (error) {
-      if (error instanceof VerificationNeeded) {
-        changeMode('sign-in')
-        setNotice(error.message)
-      } else if (mode === 'reset' && (error as { code?: string }).code === 'auth/user-not-found') {
-        changeMode('sign-in')
-        setNotice('If this email has an account, a password reset link is on its way.')
-      } else {
-        setError(accountError(error))
-      }
+      setError(accountError(error))
     } finally {
       setBusy(false)
     }
@@ -98,43 +84,34 @@ export function SignUpDialog({
             {reason && <p className="s-hint">{reason}</p>}
           </div>
         </div>
-        {mode === 'sign-up' && (
-          <div className="s-field">
-            <label htmlFor="su-name">Full name</label>
-            <input id="su-name" className="s-input" autoComplete="name" autoFocus required maxLength={48} value={name} onChange={(event) => setName(event.target.value)} />
-          </div>
-        )}
-        <div className="s-field">
-          <label htmlFor="su-email">Email</label>
-          <input id="su-email" className="s-input" type="email" autoComplete="email" autoFocus={mode !== 'sign-up'} required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
-        </div>
-        {mode !== 'reset' && (
-          <div className="s-field">
-            <label htmlFor="su-password">Password</label>
-            <input id="su-password" className="s-input" type="password" autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'} required minLength={mode === 'sign-up' ? 8 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} />
-          </div>
+        {mode === 'sign-up' ? (
+          <>
+            <div className="s-field">
+              <label htmlFor="su-name">Full name</label>
+              <input id="su-name" className="s-input" autoComplete="name" autoFocus required maxLength={48} value={name} onChange={(event) => setName(event.target.value)} />
+            </div>
+            <div className="s-field">
+              <label htmlFor="su-email">Email</label>
+              <input id="su-email" className="s-input" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+            </div>
+            <p className="s-hint">We'll email you a link to set your password.</p>
+          </>
+        ) : (
+          <p className="s-hint">Sign in on the Zpot sign-in page. Forgot your password? Use the link on that page.</p>
         )}
         {error && <div className="s-alert" role="alert">{error}</div>}
         {notice && <p className="s-hint" role="status">{notice}</p>}
         <div className="s-modal-actions">
           <button type="button" className="s-btn" onClick={onCancel} disabled={busy}>Cancel</button>
           <button type="submit" className="s-btn primary" disabled={busy}>
-            {busy ? 'Please wait…' : mode === 'reset' ? 'Send reset link' : title}
+            {busy ? 'Please wait…' : mode === 'sign-up' ? 'Create account' : 'Continue to sign in'}
           </button>
         </div>
-        {mode === 'sign-in' && (
-          <button id="resend-verification" type="submit" className="s-btn ghost sm" disabled={busy}>
-            Resend verification email
-          </button>
-        )}
         <div className="s-row">
           <button type="button" className="s-btn ghost sm" onClick={() => changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')} disabled={busy}>
-            {mode === 'sign-in' ? 'Create an account' : mode === 'sign-up' ? 'Already have an account?' : 'Back to sign in'}
+            {mode === 'sign-in' ? 'Create an account' : 'Already have an account?'}
             {mode === 'sign-up' && <ArrowRightIcon className="ico" />}
           </button>
-          {mode === 'sign-in' && (
-            <button type="button" className="s-btn ghost sm" onClick={() => changeMode('reset')} disabled={busy}>Forgot password?</button>
-          )}
         </div>
       </form>
     </div>

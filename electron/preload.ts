@@ -44,6 +44,9 @@ const api = {
   platform: process.platform,
 
   getConfig: (): Promise<BellConfig> => ipcRenderer.invoke('bell:get-config'),
+  /** Opens the Zpot login page in its own window; resolves with a one-time code. */
+  signIn: (url: string): Promise<string> => ipcRenderer.invoke('zpot:sign-in', url),
+  signOut: (): Promise<void> => ipcRenderer.invoke('zpot:sign-out'),
   shareSources: () => ipcRenderer.invoke('bell:share-sources'),
   google: {
     connect: (opts?: { clientId?: string; clientSecret?: string }) => ipcRenderer.invoke('bell:google-connect', opts ?? {}),

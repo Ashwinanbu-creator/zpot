@@ -317,7 +317,8 @@ function storedConfig(): BellConfig {
   // that exists only on the user's own Mac.
   if (
     ((fromDisk.tokenEndpoint === 'http://localhost:8787' && fromDisk.livekitUrl === 'ws://localhost:7880') ||
-      fromDisk.tokenEndpoint?.startsWith('https://bell-50046116829.development.catalystappsail.in')) &&
+      fromDisk.tokenEndpoint?.startsWith('https://bell-50046116829.development.catalystappsail.in') ||
+      fromDisk.tokenEndpoint?.startsWith('https://zpot-42g4.onrender.com')) &&
     baked.tokenEndpoint && baked.livekitUrl
   ) {
     merged.tokenEndpoint = baked.tokenEndpoint
@@ -509,6 +510,69 @@ function registerPanelIpc() {
     for (const w of BrowserWindow.getAllWindows()) {
       if (w.webContents.id !== e.sender.id) w.webContents.send('bell:state-changed')
     }
+  })
+}
+
+/* ------------------------------------------------------------------ *
+ * Zpot sign-in window
+ *
+ * Accounts are Catalyst accounts, and Catalyst only signs people in on its own
+ * pages. The Zpot login page opens here in a window of its own, with its own
+ * cookie jar, and when it finishes it navigates to
+ * auth.html?done=desktop&code=... That navigation is caught here, never
+ * loaded, and the one-time code goes back to the renderer, which redeems it
+ * with the verifier only it holds.
+ * ------------------------------------------------------------------ */
+
+const AUTH_PARTITION = 'persist:zpot-auth'
+let authWindow: BrowserWindow | null = null
+
+function openSignIn(raw: unknown): Promise<string> {
+  let start: URL
+  try {
+    start = new URL(String(raw))
+  } catch {
+    return Promise.reject(new Error('Sign-in page address is not valid.'))
+  }
+  const trusted = /\.catalystserverless\.(in|com|eu|com\.au|jp|ca|sa)$/.test(start.hostname)
+  if (start.protocol !== 'https:' || !trusted || start.searchParams.get('return') !== 'desktop') {
+    return Promise.reject(new Error('Sign-in page address is not valid.'))
+  }
+  authWindow?.close()
+  return new Promise((resolve, reject) => {
+    const w = new BrowserWindow({
+      width: 480,
+      height: 720,
+      parent: win ?? undefined,
+      title: 'Sign in to Zpot',
+      autoHideMenuBar: true,
+      webPreferences: { partition: AUTH_PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false },
+    })
+    authWindow = w
+    let settled = false
+    const finish = (target: string) => {
+      let next: URL
+      try { next = new URL(target) } catch { return false }
+      if (next.origin !== start.origin || next.pathname !== start.pathname || next.searchParams.get('done') !== 'desktop') return false
+      settled = true
+      const code = next.searchParams.get('code')
+      if (code) resolve(code)
+      else reject(new Error('cancelled'))
+      setImmediate(() => { if (!w.isDestroyed()) w.close() })
+      return true
+    }
+    w.webContents.on('will-navigate', (event, target) => { if (finish(target)) event.preventDefault() })
+    w.webContents.on('will-redirect', (event, target) => { if (finish(target)) event.preventDefault() })
+    w.webContents.on('did-navigate', (_event, target) => { finish(target) })
+    w.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https:\/\//.test(url)) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
+    w.on('closed', () => {
+      if (authWindow === w) authWindow = null
+      if (!settled) reject(new Error('cancelled'))
+    })
+    void w.loadURL(start.toString())
   })
 }
 
@@ -1285,6 +1349,12 @@ function wireIpc() {
   })
 
   ipcMain.handle('bell:get-config', () => loadConfig())
+
+  ipcMain.handle('zpot:sign-in', (_e, url: unknown) => openSignIn(url))
+  ipcMain.handle('zpot:sign-out', async () => {
+    authWindow?.close()
+    await session.fromPartition(AUTH_PARTITION).clearStorageData()
+  })
 
   ipcMain.handle('bell:save-config', (_e, patch: Partial<BellConfig>) => {
     /**

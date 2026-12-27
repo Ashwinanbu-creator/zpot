@@ -4,6 +4,7 @@ dist-web/
 .env.*
 !.env.example
 !.env.web.example
+!.env.catalyst.example
 !/server/.env.deploy.example
 dist-electron/
 release/
@@ -25,3 +26,8 @@ models/
 
 # Zpot's Google OAuth desktop client (id + secret). Packed into the app by electron-builder, never committed.
 google-client.json
+
+# Catalyst web hosting build output
+catalyst-client/
+.catalystrc
+catalyst-appsail/

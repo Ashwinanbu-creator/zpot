@@ -1,0 +1,11 @@
+{
+  "client": {
+    "source": "catalyst-client"
+  },
+  "appsail": [
+    {
+      "source": "catalyst-appsail",
+      "name": "zpot"
+    }
+  ]
+}

@@ -39,17 +39,27 @@ import {
 } from 'livekit-server-sdk'
 
 import { serveWebsite } from './static.js'
-import { createAdminHandler } from './admin.js'
-import { codeOfRoom, createStore } from './store.js'
+import { createAccountHandler, createAdminHandler } from './account.js'
+import { catalystApp } from './catalyst.js'
+import { codeOfRoom, createCatalystStore, createStore } from './store.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 const requestScope = new AsyncLocalStorage()
-const PORT = Number(process.env.PORT || 8787)
+// AppSail chooses the port and announces it in X_ZOHO_CATALYST_LISTEN_PORT.
+const ON_APPSAIL = Boolean(process.env.X_ZOHO_CATALYST_LISTEN_PORT)
+const PORT = Number(process.env.X_ZOHO_CATALYST_LISTEN_PORT || process.env.PORT || 8787)
 const API_KEY = process.env.LIVEKIT_API_KEY || 'devkey'
 const API_SECRET = process.env.LIVEKIT_API_SECRET || 'secret'
 const PUBLIC_LIVEKIT_URL = process.env.LIVEKIT_PUBLIC_URL || 'ws://localhost:7880'
 const HOST_KEY = process.env.BELL_HOST_KEY || ''
 const ALLOWED_ORIGIN = process.env.BELL_ALLOWED_ORIGIN || '*'
+/**
+ * Origins the Catalyst gateway already answers CORS for (the project's own web
+ * hosting domain, and any added under the project's CORS settings). It adds
+ * Access-Control-Allow-Origin itself for those, so adding ours too would give
+ * the browser two values, and it refuses the response.
+ */
+const GATEWAY_ORIGINS = new Set((process.env.ZPOT_GATEWAY_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean))
 /** Optional: refuse anyone whose email is not on this domain, e.g. zohocorp.com */
 const EMAIL_DOMAIN = (process.env.BELL_EMAIL_DOMAIN || '').toLowerCase().replace(/^@/, '')
 /** How long a join code stays valid. */
@@ -131,7 +141,9 @@ if (ALLOW_KEYLESS_ROOMS) console.warn('[bell] WARNING: BELL_ALLOW_KEYLESS_ROOMS=
  * State
  *
  * ------------------------------------------------------------------ */
-const store = createStore(MEETING_TTL_MS)
+const store = ON_APPSAIL || process.env.ZPOT_STORE === 'catalyst'
+  ? createCatalystStore(MEETING_TTL_MS, () => requestScope.getStore()?.req)
+  : createStore(MEETING_TTL_MS)
 
 /**
  * The per-class host secret, derived rather than remembered.
@@ -427,9 +439,11 @@ function send(res, status, body) {
     ...(via ? { 'x-bell-via': via } : null),
     'content-type': 'application/json',
     'content-length': Buffer.byteLength(payload),
-    'access-control-allow-origin': ALLOWED_ORIGIN,
-    'access-control-allow-headers': 'content-type, authorization',
-    'access-control-allow-methods': 'POST, GET, OPTIONS',
+    ...(GATEWAY_ORIGINS.has(requestScope.getStore()?.req?.headers?.origin) ? null : {
+      'access-control-allow-origin': ALLOWED_ORIGIN,
+      'access-control-allow-headers': 'content-type, authorization, x-zpot-session',
+      'access-control-allow-methods': 'POST, GET, OPTIONS',
+    }),
     'x-content-type-options': 'nosniff',
     'cache-control': 'no-store',
   })
@@ -505,6 +519,7 @@ const buckets = new Map() // ip -> { tokens, updatedAt }
 
 const LIMITS = {
   admin: { burst: 12, perMinute: 60 },
+  account: { burst: 20, perMinute: 60 },
   // Keep the original limits on distinct codes. Repeated requests for the
   // same code share a separate, bounded allowance for classrooms behind NAT.
   lookupTraffic: { perMinute: 240, burst: 200 },
@@ -1343,8 +1358,9 @@ async function finishEnd(meeting, res) {
  * Server
  * ------------------------------------------------------------------ */
 
-const handleAccountAdmin = createAdminHandler({ send, readBody, allow })
-const server = http.createServer((req, res) => requestScope.run({}, async () => {
+const accounts = createAccountHandler({ send, readBody, allow, catalyst: catalystApp })
+const handleAccountAdmin = createAdminHandler({ send, readBody, allow, catalyst: catalystApp, accounts })
+const server = http.createServer((req, res) => requestScope.run({ req }, async () => {
   try {
     await handleRequest(req, res)
   } catch (err) {
@@ -1360,6 +1376,7 @@ async function handleRequest(req, res) {
 
   const url = req.url || '/'
   if (url.startsWith('/admin/')) return handleAccountAdmin(req, res, new URL(url, 'http://localhost'))
+  if (url.startsWith('/account/')) return accounts.handle(req, res, new URL(url, 'http://localhost'))
 
   if (req.method === 'GET' && url.startsWith('/health')) {
     return send(res, 200, {
@@ -1427,7 +1444,7 @@ async function handleRequest(req, res) {
   return send(res, 404, { error: 'not found' })
 }
 
-const bind = process.env.BELL_BIND || '127.0.0.1'
+const bind = process.env.BELL_BIND || (ON_APPSAIL ? '0.0.0.0' : '127.0.0.1')
 server.listen(PORT, bind, () => {
   console.log(`[bell] token service on http://${bind}:${PORT}`)
   console.log(`[bell] handing out tokens for ${PUBLIC_LIVEKIT_URL}`)

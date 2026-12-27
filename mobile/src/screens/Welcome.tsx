@@ -1,12 +1,6 @@
 import { useState } from 'react'
 
-import {
-  VerificationNeeded,
-  accountError,
-  registerAccount,
-  resetAccountPassword,
-  signIntoAccount,
-} from '../../../src/lib/auth'
+import { accountError, registerAccount, signIntoAccount } from '../../../src/lib/auth'
 import type { Profile } from '../../../src/types'
 
 import { Sheet } from '../ui'
@@ -89,33 +83,25 @@ function AuthSheet({ mode, onMode, onClose, onSignedIn }: {
 }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
-  const [canResend, setCanResend] = useState(false)
 
-  const submit = async (resend = false) => {
+  const submit = async () => {
     setBusy(true)
     setError('')
     setInfo('')
     try {
       if (mode === 'sign-up') {
-        await registerAccount(name.trim(), email.trim(), password)
-        setInfo('We sent a verification link to ' + email.trim() + '. Open it, then sign in here.')
+        await registerAccount(name.trim(), email.trim().toLowerCase())
+        setInfo('Check ' + email.trim() + ' for the email from Zpot. Set your password from its link, then sign in here.')
         onMode('sign-in')
       } else {
-        const account = await signIntoAccount(email.trim(), password, resend)
-        onSignedIn(account)
+        onSignedIn(await signIntoAccount())
         onClose()
       }
     } catch (e) {
-      if (e instanceof VerificationNeeded) {
-        setInfo(e.message)
-        setCanResend(true)
-      } else {
-        setError(accountError(e))
-      }
+      setError(accountError(e))
     } finally {
       setBusy(false)
     }
@@ -124,43 +110,30 @@ function AuthSheet({ mode, onMode, onClose, onSignedIn }: {
   return (
     <Sheet title={mode === 'sign-up' ? 'Create your account' : 'Welcome back'} onClose={onClose}>
       <form className="zm-form" onSubmit={(e) => { e.preventDefault(); void submit() }}>
-        {mode === 'sign-up' && (
-          <label className="zm-field">
-            <span>Name</span>
-            <input required maxLength={48} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
+        {mode === 'sign-up' ? (
+          <>
+            <label className="zm-field">
+              <span>Name</span>
+              <input required maxLength={48} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="zm-field">
+              <span>Email</span>
+              <input required type="email" inputMode="email" autoComplete="email" autoCapitalize="off"
+                value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            <p className="zm-hint">We'll email you a link to set your password.</p>
+          </>
+        ) : (
+          <p className="zm-hint">Sign in on the Zpot sign-in page. It opens in your browser and brings you back here. Forgot your password? Use the link on that page.</p>
         )}
-        <label className="zm-field">
-          <span>Email</span>
-          <input required type="email" inputMode="email" autoComplete="email" autoCapitalize="off"
-            value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label className="zm-field">
-          <span>Password</span>
-          <input required type="password" minLength={6}
-            autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
-            value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
 
         {error && <p className="zm-form-error">{error}</p>}
         {info && <p className="zm-form-info">{info}</p>}
 
         <button className="zm-btn primary block" disabled={busy}>
-          {busy ? <span className="zm-spin" /> : mode === 'sign-up' ? 'Create account' : 'Sign in'}
+          {busy ? <span className="zm-spin" /> : mode === 'sign-up' ? 'Create account' : 'Continue to sign in'}
         </button>
 
-        {mode === 'sign-in' && canResend && (
-          <button type="button" className="zm-btn ghost block" disabled={busy} onClick={() => void submit(true)}>
-            Resend verification email
-          </button>
-        )}
-        {mode === 'sign-in' && (
-          <button type="button" className="zm-link" disabled={busy || !email.trim()} onClick={() => {
-            resetAccountPassword(email.trim())
-              .then(() => setInfo('Password reset link sent to ' + email.trim() + '.'))
-              .catch((e) => setError(accountError(e)))
-          }}>Forgot password?</button>
-        )}
         <p className="zm-switch">
           {mode === 'sign-up' ? 'Already have an account?' : 'New to Zpot?'}{' '}
           <button type="button" className="zm-link" onClick={() => { setError(''); onMode(mode === 'sign-up' ? 'sign-in' : 'sign-up') }}>

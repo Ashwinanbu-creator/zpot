@@ -1,0 +1,14 @@
+{
+  "command": "node index.js",
+  "build_path": "./",
+  "stack": "node22",
+  "env_variables": {
+    "LIVEKIT_PUBLIC_URL": "wss://bell-y0hz65g8.livekit.cloud",
+    "BELL_TRUST_PROXY": "1",
+    "NODE_ENV": "production",
+    "ZPOT_LOGIN_PAGE": "https://zpot-60088527616.development.catalystserverless.in/app/auth.html",
+    "ZPOT_GATEWAY_ORIGINS": "https://zpot-60088527616.development.catalystserverless.in"
+  },
+  "memory": 256,
+  "scripts": {}
+}

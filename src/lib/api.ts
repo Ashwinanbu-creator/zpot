@@ -5,7 +5,9 @@ async function post<T>(base: string, path: string, body: unknown): Promise<T> {
   try {
     res = await fetch(`${base}${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      // text/plain keeps this a "simple" request: no CORS preflight, which the
+      // Catalyst gateway answers itself and refuses for the desktop app's file:// origin.
+      headers: { 'content-type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify(body),
     })
   } catch {

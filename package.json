@@ -12,7 +12,7 @@
   "bell": {
     "_comment": "Baked into every build. Set it with ./scripts/set-server.sh before npm run dist:mac, so the .dmg you hand out already knows where the server is.",
     "livekitUrl": "wss://bell-y0hz65g8.livekit.cloud",
-    "tokenEndpoint": "https://zpot-42g4.onrender.com",
+    "tokenEndpoint": "https://zpot-50049520573.development.catalystappsail.in",
     "defaultClassName": "Booking reading class",
     "emailDomain": "",
     "recordingsDir": "",
@@ -44,14 +44,15 @@
     "serve:web": "node server/index.js",
     "web": "npm run build:web && npm run serve:web",
     "models": "node scripts/fetch-models.mjs",
-    "app:local": "npm run models && npm run build && electron-builder --mac --arm64 --dir -c.mac.identity=null && bash scripts/sign-local.sh"
+    "app:local": "npm run models && npm run build && electron-builder --mac --arm64 --dir -c.mac.identity=null && bash scripts/sign-local.sh",
+    "build:catalyst": "vite build --mode catalyst && node scripts/stage-catalyst-client.mjs",
+    "deploy:catalyst": "npm run build:catalyst && node scripts/deploy-catalyst.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
     "@livekit/track-processors": "0.5.8",
     "@mediapipe/tasks-vision": "^0.10.14",
     "electron-updater": "^6.8.9",
-    "firebase": "^13.5.1",
     "livekit-client": "^2.5.9",
     "onnxruntime-node": "^1.21.0"
   },

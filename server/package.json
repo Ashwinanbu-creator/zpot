@@ -8,8 +8,8 @@
     "start": "node index.js"
   },
   "dependencies": {
-    "firebase-admin": "^14.7.0",
-    "livekit-server-sdk": "^2.9.2"
+    "livekit-server-sdk": "^2.9.2",
+    "zcatalyst-sdk-node": "^3.4.0"
   },
   "engines": {
     "node": ">=24"

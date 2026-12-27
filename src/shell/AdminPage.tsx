@@ -10,13 +10,15 @@ type Account = {
   isAdmin: boolean
 }
 
-export async function adminRequest<T>(endpoint: string, path: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers)
-  headers.set('Authorization', `Bearer ${await accountToken()}`)
-  if (options.body) headers.set('Content-Type', 'application/json')
+export async function adminRequest<T>(endpoint: string, path: string, options: { body?: string; signal?: AbortSignal } = {}): Promise<T> {
+  // POST with the session in a plain-text JSON body: a "simple" request, so no
+  // CORS preflight for the Catalyst gateway to refuse.
+  const extra = options.body ? JSON.parse(options.body) : {}
   const response = await fetch(`${endpoint.replace(/\/$/, '')}/admin/${path}`, {
-    ...options,
-    headers,
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: JSON.stringify({ ...extra, session: await accountToken() }),
+    signal: options.signal,
     cache: 'no-store',
   })
   const payload = await response.json().catch(() => null)
@@ -71,7 +73,7 @@ export function AdminPage({ endpoint }: { endpoint: string }) {
     setError('')
     setNotice('')
     try {
-      await adminRequest(endpoint, 'users/remove', { method: 'POST', body: JSON.stringify({ id: user.id }) })
+      await adminRequest(endpoint, 'users/remove', { body: JSON.stringify({ id: user.id }) })
       setUsers((current) => current.filter((entry) => entry.id !== user.id))
       setNotice('Account removed.')
     } catch (error) {

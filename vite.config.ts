@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import pkg from './package.json'
 
 export default defineConfig(({ mode }) => {
-  const isWeb = mode === 'web'
+  const isWeb = mode === 'web' || mode === 'catalyst'
   return {
     plugins: [react()],
     /**
@@ -25,6 +25,8 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
       target: isWeb ? 'es2022' : 'chrome128',
       sourcemap: false,
+      // The website also carries Zpot's Catalyst login page (auth.html).
+      ...(isWeb ? { rollupOptions: { input: { index: 'index.html', auth: 'auth.html' } } } : null),
     },
     server: {
       port: 5173,

@@ -5,6 +5,6 @@ export function inviteText(code: string, title?: string) {
   return [
     label ? `Join “${label}” on Zpot.` : 'Join me on Zpot.',
     `Meeting code: ${raw.slice(0, half)}-${raw.slice(half)}`,
-    `https://zpot-app.onrender.com/?code=${raw}`,
+    `https://zpot-60088527616.development.catalystserverless.in/app/?code=${raw}`,
   ].join('\n')
 }
