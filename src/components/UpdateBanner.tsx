@@ -42,5 +42,22 @@ export function UpdateBanner() {
     )
   }
 
+  // A newer version exists but this copy cannot replace itself (it sits in a
+  // folder Zpot may not write to). Ordinary check failures carry no version
+  // and stay silent: being offline is not worth a banner.
+  if (state.status === 'error' && state.version) {
+    return (
+      <div className="update">
+        <div>
+          <strong>Zpot {state.version} is out</strong>
+          <span>{state.message}</span>
+        </div>
+        <a className="btn accent" href="https://ashwinanbu-creator.github.io/zpot/" target="_blank" rel="noopener noreferrer">
+          Get it
+        </a>
+      </div>
+    )
+  }
+
   return null
 }

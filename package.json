@@ -1,7 +1,7 @@
 {
   "name": "bell",
   "productName": "Zpot",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Bell — meetings, classes and watch parties, with tasks, notes and a calendar.",
   "author": {
     "name": "Anbarasan V",
@@ -46,7 +46,8 @@
     "models": "node scripts/fetch-models.mjs",
     "app:local": "npm run models && npm run build && electron-builder --mac --arm64 --dir -c.mac.identity=null && bash scripts/sign-local.sh",
     "build:catalyst": "vite build --mode catalyst && node scripts/stage-catalyst-client.mjs",
-    "deploy:catalyst": "npm run build:catalyst && node scripts/deploy-catalyst.mjs"
+    "deploy:catalyst": "npm run build:catalyst && node scripts/deploy-catalyst.mjs",
+    "release:mac": "npm run app:local && node scripts/release-mac.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

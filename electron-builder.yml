@@ -101,16 +101,16 @@ dmg:
       type: link
       path: /Applications
 
-# Where the app looks for updates, and where electron-builder writes the feed
-# file (latest-mac.yml) describing the newest version. Any plain web server
-# will do — this is three static files, not an API.
-#
-# Change the URL to your own server before the first release: an app that has
-# shipped cannot be told a new update URL except by another update.
+# Where updates are published: the GitHub releases of the public zpot repo.
+# On macOS the app reads them with its own updater (electron/mac-update.ts).
+# Each release carries Zpot-mac-arm64.dmg (first install), Zpot-mac-arm64.zip
+# (what the updater installs) and latest-mac.yml (which version is newest).
+# `npm run release:mac` builds and uploads all three; see scripts/release-mac.mjs.
 publish:
-  provider: generic
-  url: https://bell.zoho.internal/updates
-  channel: latest
+  provider: github
+  owner: Ashwinanbu-creator
+  repo: zpot
+  releaseType: release
 
 # Notarisation is off by default so `npm run dist:mac` works without an Apple
 # Developer account. Turn it on (and set APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD /

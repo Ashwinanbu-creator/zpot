@@ -29,6 +29,20 @@ so their requests need no CORS preflight (the Catalyst gateway refuses the deskt
 Use a different email for Zpot than the Catalyst console login: Catalyst does not treat project
 admins as app users.
 
+## Mac releases and in-app updates
+
+1. Bump `version` in `package.json` (installed apps only update to a higher version).
+2. `GH=/path/to/gh npm run release:mac` builds the app, signs it with "Bell Local Signing", makes
+   `Zpot-mac-arm64.dmg`, `Zpot-mac-arm64.zip` and `latest-mac.yml`, and uploads them as GitHub
+   release `v<version>`. The website's Download button follows `releases/latest`.
+3. Installed copies check `latest-mac.yml` a few seconds after launch and every 4 hours
+   (`electron/mac-update.ts`), download the zip in the background, check its sha512 and that it is
+   signed with the same certificate, then swap it in when Zpot quits (or at once from
+   "Restart now"). A banner and a macOS notification say when it is ready.
+
+Always sign releases with the same certificate: an update signed differently is refused, and macOS
+would drop the camera and screen-recording permissions.
+
 ---
 
 # Previous hosting (Render), kept for reference

@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  Notification,
   safeStorage,
   session,
   screen as electronScreen,
@@ -15,6 +16,7 @@ import {
   type UtilityProcess,
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { createMacUpdater } from './mac-update'
 import path from 'node:path'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -890,15 +892,37 @@ type UpdateState = {
 
 let updateState: UpdateState = { status: 'idle' }
 
+let announced = ''
+
 function setUpdateState(next: UpdateState) {
   updateState = next
   win?.webContents.send('bell:update-state', next)
+  // The banner only shows on the home screen, so say it once outside the app
+  // too. Clicking it brings Zpot forward, where the Restart button is.
+  if (next.status !== 'ready' || !next.version || announced === next.version) return
+  announced = next.version
+  if (!Notification.isSupported()) return
+  const note = new Notification({
+    title: `Zpot ${next.version} is ready`,
+    body: 'It installs the next time you quit Zpot. Open Zpot to restart now.',
+  })
+  note.on('click', () => {
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  })
+  note.show()
 }
+
+// macOS: Zpot's own streaming updater (see mac-update.ts for why not Squirrel).
+const macUpdater = IS_MAC ? createMacUpdater(setUpdateState) : null
 
 function wireUpdater() {
   // In development there is no signed bundle to replace, and electron-updater
   // would spend every launch logging the same complaint.
   if (!app.isPackaged) return
+  if (macUpdater) { macUpdater.start(); return }
 
   autoUpdater.autoDownload = true
   // The safe default: whatever has been downloaded is applied the next time
@@ -1475,6 +1499,7 @@ function wireIpc() {
 
   ipcMain.on('bell:install-update', () => {
     if (updateState.status !== 'ready') return
+    if (macUpdater) { macUpdater.installNow(); return }
     // isSilent true, isForceRunAfter true: no installer UI, Bell comes back up.
     autoUpdater.quitAndInstall(true, true)
   })
