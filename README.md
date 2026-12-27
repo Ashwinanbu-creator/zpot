@@ -2,7 +2,7 @@
 
 Meetings, classes and watch parties next to your calendar, tasks and notes, for Mac and web.
 
-[Website](https://ashwinanbu-creator.github.io/zpot/) · [Open the web app](https://zpot-app.onrender.com/)
+[Website](https://ashwinanbu-creator.github.io/zpot/) · [Open the web app](https://zpot-60088527616.development.catalystserverless.in/app/)
 
 ## What it does
 
